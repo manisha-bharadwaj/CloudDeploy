@@ -1,4 +1,0 @@
-# Backend placeholder
-
-The FastAPI backend, worker code, and migrations are introduced in Step 2. This
-file keeps the directory in version control until real backend files exist.
