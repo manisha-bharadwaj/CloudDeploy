@@ -1,0 +1,4 @@
+# Local infrastructure placeholder
+
+Local PostgreSQL, Redis, and Traefik configuration are added in the steps that
+require them (Steps 2 and 8). This file keeps the directory in version control.
