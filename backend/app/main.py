@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.modules.auth.router import router as auth_router
+from app.modules.users.router import router as users_router
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +23,13 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_allow_origins),
-        allow_credentials=False,
-        allow_methods=["GET"],
-        allow_headers=["Accept", "Content-Type"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Accept", "Content-Type", "Authorization"],
     )
     application.include_router(health_router)
+    application.include_router(auth_router)
+    application.include_router(users_router)
 
     logger.info("CloudDeploy API initialized", extra={"environment": settings.environment})
     return application

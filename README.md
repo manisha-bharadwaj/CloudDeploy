@@ -37,18 +37,25 @@ is installed or configured yet unless the development status below says so.
 
 ```text
 clouddeploy/
-├── frontend/                 # Vite + React + TypeScript status page
+├── frontend/                 # Vite + React + TypeScript dashboard
 │   ├── src/
+│   │   ├── features/auth/    # Login, registration, and profile views
+│   │   └── services/        # API clients (health, auth)
 │   ├── index.html
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── vite.config.ts
-├── backend/                  # FastAPI health API
+├── backend/                  # FastAPI API
 │   ├── app/
-│   │   ├── api/
-│   │   ├── core/
+│   │   ├── api/              # Routers and shared dependencies
+│   │   ├── core/             # Configuration, logging, security helpers
+│   │   ├── domain/           # Provider-neutral exceptions
+│   │   ├── infrastructure/   # Database engine, session, and ORM models
+│   │   ├── modules/          # auth and users modules
 │   │   └── main.py
+│   ├── migrations/           # Alembic migration versions
 │   ├── tests/
+│   ├── alembic.ini
 │   ├── requirements.txt
 │   ├── requirements-dev.txt
 │   └── pytest.ini
@@ -60,6 +67,8 @@ clouddeploy/
 │   └── development-conventions.md
 ├── scripts/                  # Developer and operational helper scripts
 ├── docker-compose.yml        # PostgreSQL and Redis for local development
+├── AGENTS.md                 # Permanent instructions for coding agents
+├── PROJECT_STATUS.md         # Verified current state and handoff notes
 ├── clouddeploy_architecture.md
 ├── clouddeploy_product_specification.md
 ├── clouddeploy_execution_plan.md
@@ -105,8 +114,14 @@ macOS/Linux:
 cp .env.example .env
 ```
 
-Edit `.env` and replace `POSTGRES_PASSWORD` with a local development password. The
-remaining defaults work for local development. `.env` is ignored by Git.
+Edit `.env` and replace `POSTGRES_PASSWORD` with a local development password. Set
+`AUTH_SECRET_KEY` to a unique random value of at least 32 characters, for example:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+The remaining defaults work for local development. `.env` is ignored by Git.
 
 ### 2. Start PostgreSQL and Redis
 
@@ -119,7 +134,21 @@ Both services must report `healthy`. PostgreSQL data is kept in the
 `clouddeploy_postgres_data` volume; Redis is intentionally ephemeral. PostgreSQL and
 Redis ports bind to `127.0.0.1` only.
 
-### 3. Start the backend
+### 3. Apply database migrations
+
+```bash
+cd backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+macOS/Linux:
+
+```bash
+cd backend
+.venv/bin/python -m alembic upgrade head
+```
+
+### 4. Start the backend
 
 PowerShell:
 
@@ -157,7 +186,7 @@ Expected response:
 
 Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 
-### 4. Start the frontend
+### 5. Start the frontend
 
 In a second terminal:
 
@@ -174,9 +203,11 @@ service name and environment. If the backend is stopped, the page reports
 The frontend reads `VITE_API_BASE_URL` from the repository-root `.env`. Restart the
 Vite dev server after changing it.
 
-### 5. Run backend tests
+### 6. Run backend tests
 
-Stop the backend server first or use a separate terminal.
+The test suite uses a separate PostgreSQL database (`clouddeploy_test` by default),
+creates it when needed, and applies all migrations to it. Development data is never
+modified. The tests skip themselves when PostgreSQL is not reachable.
 
 PowerShell:
 
@@ -192,7 +223,7 @@ cd backend
 .venv/bin/python -m pytest
 ```
 
-### 6. Stop the development environment
+### 7. Stop the development environment
 
 - Stop the backend and frontend with `Ctrl+C` in their terminals.
 - Stop and remove the containers while keeping PostgreSQL data:
@@ -206,6 +237,30 @@ cd backend
   ```bash
   docker compose down -v
   ```
+
+  This destroys the development database. Do not run it without approval.
+
+## Authentication
+
+Authentication is implemented in `backend/app/modules/auth/`. Passwords are hashed
+with Argon2id. Access tokens are short-lived JWTs returned in the response body and
+kept in memory by the frontend. Refresh tokens are opaque random values, stored
+only as SHA-256 hashes, rotated on every use, and delivered as an `HttpOnly`
+cookie (`SameSite=Lax`, `Secure` in production) scoped to `/api/v1/auth`. Presenting
+an already rotated refresh token is treated as reuse and revokes that user's
+sessions.
+
+```http
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+POST /api/v1/auth/refresh
+POST /api/v1/auth/logout
+GET  /api/v1/users/me
+POST /api/v1/users/me/password
+```
+
+The dashboard at `http://127.0.0.1:5173` provides registration, sign-in, sign-out,
+and an authenticated profile panel.
 
 ## Environment variables
 
@@ -222,12 +277,18 @@ cd backend
 | `POSTGRES_DB` | Local PostgreSQL database name. |
 | `POSTGRES_PORT` | Host port bound to PostgreSQL on `127.0.0.1`. Default `5432`. |
 | `REDIS_PORT` | Host port bound to Redis on `127.0.0.1`. Default `6379`. |
-| `DATABASE_URL` | Reserved for the database connection introduced in a later step. |
+| `DATABASE_URL` | SQLAlchemy connection URL. The `postgresql+psycopg` driver suffix selects psycopg 3. |
 | `REDIS_URL` | Reserved for the queue connection introduced in a later step. |
+| `TEST_DATABASE_NAME` | Database used by the test suite. Default `clouddeploy_test`. |
+| `AUTH_SECRET_KEY` | Signing key for access tokens and application secrets. Required, minimum 32 characters. |
+| `AUTH_ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime. Default `15`. |
+| `AUTH_REFRESH_TOKEN_EXPIRE_DAYS` | Refresh-token lifetime. Default `7`. |
+| `AUTH_LOGIN_MAX_ATTEMPTS` | Failed logins before a temporary lockout. Default `5`. |
+| `AUTH_LOGIN_LOCKOUT_SECONDS` | Lockout duration after too many failed logins. Default `300`. |
 | `VITE_API_BASE_URL` | Backend base URL used by the frontend. |
 
-The backend validates `CLOUDDEPLOY_ENV`, `BACKEND_HOST`, `BACKEND_PORT`, and
-`CORS_ALLOW_ORIGINS` at startup and fails fast with a clear error for invalid values.
+The backend validates every variable above at startup and fails fast with a clear
+error for invalid or missing values.
 
 ## Development status
 
@@ -235,7 +296,7 @@ The backend validates `CLOUDDEPLOY_ENV`, `BACKEND_HOST`, `BACKEND_PORT`, and
 | --- | --- |
 | 1. Requirements freeze and repository initialization | Complete |
 | 2. Local development environment and application skeleton | Complete |
-| 3. Authentication and authorization | Not started |
+| 3. Authentication and authorization | Complete |
 | 4. Project and environment management | Not started |
 | 5. Local Docker runtime integration | Not started |
 | 6. ZIP upload, source validation, and build engine | Not started |
@@ -248,19 +309,23 @@ The backend validates `CLOUDDEPLOY_ENV`, `BACKEND_HOST`, `BACKEND_PORT`, and
 | 13. AWS EC2 Docker runtime | Not started |
 | 14. Final integration, CI, documentation, and release | Not started |
 
-Implemented: a FastAPI process with `GET /health`, a React status page that reports
-backend connectivity, and local PostgreSQL/Redis containers with health checks.
+Implemented: a FastAPI process with `GET /health`, SQLAlchemy and Alembic with a
+PostgreSQL-backed `users` and `refresh_tokens` schema, registration, login,
+refresh-token rotation, logout, a protected current-user endpoint, a React
+dashboard with sign-in/sign-out and a profile panel, and local PostgreSQL/Redis
+containers with health checks.
 
-Not implemented: authentication, database schema or migrations, project and
-deployment models, Docker builds, workers, routing, AWS integration, or any
-Step 3+ feature. The backend does not connect to PostgreSQL or Redis yet; those
-containers are ready for the steps that need them.
+Not implemented: project or deployment models, Docker builds, workers, routing,
+AWS integration, or any Step 4+ feature. Redis is not used by the application yet;
+the container is ready for the steps that need it.
 
 ## Documentation
 
 - [Architecture](clouddeploy_architecture.md)
 - [Product specification](clouddeploy_product_specification.md)
 - [Execution plan](clouddeploy_execution_plan.md)
+- [Agent instructions](AGENTS.md)
+- [Project status and handoff](PROJECT_STATUS.md)
 - [Development conventions](docs/development-conventions.md)
 - [Architecture Decision Records](docs/decisions/)
 

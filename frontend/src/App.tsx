@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { LoginForm, RegisterForm } from "./features/auth/AuthForms";
+import { ProfilePanel } from "./features/auth/ProfilePanel";
+import {
+  login,
+  logout,
+  register,
+  restoreSession,
+  type AuthUser,
+} from "./services/auth";
 import { API_BASE_URL, fetchHealth, type HealthResponse } from "./services/health";
 
 type HealthState =
   | { status: "loading" }
   | { status: "connected"; data: HealthResponse }
   | { status: "error"; message: string };
+
+type AuthMode = "login" | "register";
 
 const STATUS_STYLES: Record<HealthState["status"], string> = {
   loading: "bg-amber-400/10 text-amber-300 ring-amber-400/30",
@@ -20,29 +31,35 @@ const STATUS_LABELS: Record<HealthState["status"], string> = {
 };
 
 export default function App() {
-  const [state, setState] = useState<HealthState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const [health, setHealth] = useState<HealthState>({ status: "loading" });
+  const [healthAttempt, setHealthAttempt] = useState(0);
 
-  const retry = useCallback(() => setAttempt((current) => current + 1), []);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [authMode, setAuthMode] = useState<AuthMode>("login");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const retryHealth = useCallback(() => setHealthAttempt((current) => current + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
-    setState({ status: "loading" });
+    setHealth({ status: "loading" });
 
     fetchHealth(controller.signal)
-      .then((data) => setState({ status: "connected", data }))
+      .then((data) => setHealth({ status: "connected", data }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) {
           return;
         }
         if (error instanceof DOMException && error.name === "AbortError") {
-          setState({
+          setHealth({
             status: "error",
             message: `The backend did not respond within 5 seconds at ${API_BASE_URL}.`,
           });
           return;
         }
-        setState({
+        setHealth({
           status: "error",
           message:
             error instanceof Error
@@ -52,7 +69,51 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [attempt]);
+  }, [healthAttempt]);
+
+  useEffect(() => {
+    let cancelled = false;
+    restoreSession()
+      .then((restored) => {
+        if (!cancelled) {
+          setUser(restored);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSessionChecked(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleAuthSubmit(email: string, password: string) {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const session =
+        authMode === "login" ? await login(email, password) : await register(email, password);
+      setUser(session.user);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Authentication failed");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setAuthBusy(true);
+    try {
+      await logout();
+      setUser(null);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Sign out failed");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-6 py-12 text-slate-100">
@@ -65,51 +126,47 @@ export default function App() {
         </h1>
         <p className="mt-2 text-sm text-slate-400">
           This page verifies that the React frontend can reach the FastAPI health
-          endpoint.
+          endpoint and authenticate a user.
         </p>
 
         <div className="mt-8 rounded-xl border border-slate-800 bg-slate-950/60 p-5">
           <div
             aria-live="polite"
-            className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset ${STATUS_STYLES[state.status]}`}
+            className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset ${STATUS_STYLES[health.status]}`}
           >
-            {STATUS_LABELS[state.status]}
+            {STATUS_LABELS[health.status]}
           </div>
 
-          {state.status === "connected" ? (
+          {health.status === "connected" ? (
             <dl className="mt-5 space-y-2 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-400">Service</dt>
-                <dd className="font-medium">{state.data.service}</dd>
+                <dd className="font-medium">{health.data.service}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-400">Environment</dt>
-                <dd className="font-medium">{state.data.environment}</dd>
+                <dd className="font-medium">{health.data.environment}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-400">Health status</dt>
-                <dd className="font-medium">{state.data.status}</dd>
+                <dd className="font-medium">{health.data.status}</dd>
               </div>
             </dl>
           ) : null}
 
-          {state.status === "loading" ? (
+          {health.status === "loading" ? (
             <p className="mt-5 text-sm text-slate-400">
               Contacting the backend at <code>{API_BASE_URL}</code>…
             </p>
           ) : null}
 
-          {state.status === "error" ? (
+          {health.status === "error" ? (
             <div className="mt-5 space-y-3">
-              <p className="text-sm text-rose-200">{state.message}</p>
-              <p className="text-xs text-slate-400">
-                Start the backend with <code>uvicorn app.main:app</code> from{" "}
-                <code>backend/</code>, then retry.
-              </p>
+              <p className="text-sm text-rose-200">{health.message}</p>
               <button
                 className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
                 type="button"
-                onClick={retry}
+                onClick={retryHealth}
               >
                 Retry connection
               </button>
@@ -117,11 +174,59 @@ export default function App() {
           ) : null}
         </div>
 
+        <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/60 p-5">
+          {!sessionChecked ? (
+            <p className="text-sm text-slate-400">Checking for an active session…</p>
+          ) : user ? (
+            <>
+              <p className="text-sm font-semibold text-emerald-300">Signed in</p>
+              <div className="mt-4">
+                <ProfilePanel user={user} busy={authBusy} onLogout={handleLogout} />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-slate-200">
+                  {authMode === "login" ? "Sign in" : "Create an account"}
+                </p>
+                <button
+                  className="text-xs font-medium text-sky-400 hover:text-sky-300"
+                  type="button"
+                  onClick={() => {
+                    setAuthMode(authMode === "login" ? "register" : "login");
+                    setAuthError(null);
+                  }}
+                >
+                  {authMode === "login" ? "Create an account" : "I already have an account"}
+                </button>
+              </div>
+              <div className="mt-4">
+                {authMode === "login" ? (
+                  <LoginForm
+                    busy={authBusy}
+                    error={authError}
+                    submitLabel="Sign in"
+                    onSubmit={handleAuthSubmit}
+                  />
+                ) : (
+                  <RegisterForm
+                    busy={authBusy}
+                    error={authError}
+                    submitLabel="Create account"
+                    onSubmit={handleAuthSubmit}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
         <p className="mt-6 font-mono text-xs text-slate-500">
           API base URL: {API_BASE_URL}
         </p>
         <p className="mt-2 text-xs text-slate-500">
-          Authentication, projects, builds, and deployments are not implemented yet.
+          Projects, builds, and deployments are not implemented yet.
         </p>
       </section>
     </main>
