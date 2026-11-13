@@ -133,9 +133,9 @@ Existing ADRs: ADR-001 modular monolith, ADR-002 control-plane/data-plane separa
 ## 12. Git checkpoint
 
 - **Branch:** `main`.
-- **Latest verified commit:** see `git log --oneline -1` (Step 3 commit created after this file's content was written; verify before use).
+- **Latest verified commit:** `8032a02 feat(auth): add authentication, authorization, and database foundation`.
 - **Earlier commits:** `9bde0a0` Step 2 skeleton, `c13561b` repository baseline.
-- **Working tree:** confirm with `git status` before starting new work.
+- **Working tree:** the commit that records this status update follows the hash above; confirm with `git status` before starting new work.
 
 ## 13. Known issues and deferred work
 
