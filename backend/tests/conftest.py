@@ -106,6 +106,23 @@ def db_session(engine: Engine):
 
 
 @pytest.fixture
+def register_user(client):
+    """Return a helper that registers a user and yields its auth headers."""
+    import uuid
+
+    def _register(email: str | None = None, password: str = "correct-horse-battery-staple"):
+        address = email or f"user-{uuid.uuid4().hex[:8]}@example.com"
+        response = client.post(
+            "/api/v1/auth/register", json={"email": address, "password": password}
+        )
+        assert response.status_code == 201, response.text
+        body = response.json()
+        return {"Authorization": f"Bearer {body['access_token']}"}, body["user"]
+
+    return _register
+
+
+@pytest.fixture
 def client(engine: Engine):
     """FastAPI test client wired to the test database."""
     from fastapi.testclient import TestClient

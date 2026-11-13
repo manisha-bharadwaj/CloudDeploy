@@ -1,338 +1,427 @@
-# CloudDeploy
+# CloudDeploy 🚀
 
-CloudDeploy is a bounded, self-service platform for deploying containerized HTTP
-applications. A developer uploads application source (initially a ZIP containing a
-Dockerfile), CloudDeploy builds a Docker image, runs it, and exposes it through a
-generated URL. The product also covers deployment history, logs, health, versioning,
-and rollback.
+### Self-Service Cloud Application Deployment Platform
 
-The platform is designed to run locally (standalone mode) without an AWS account.
-AWS-backed operation (S3, ECR, and an EC2 Docker host) is an optional later phase,
-only within the AWS account's verified zero-charge allowance.
+CloudDeploy is a self-service application deployment platform designed to simplify the process of building, deploying, and managing containerized web applications.
 
-This is a deliberately small project, not a general-purpose PaaS. Excluded by design:
-Kubernetes, multi-cloud, autoscaling, billing, microservices, and arbitrary
-infrastructure-as-code execution.
+Inspired by platforms like Render and Heroku, CloudDeploy aims to provide developers with a centralized interface to manage application deployments without manually handling infrastructure, container orchestration, or deployment configurations.
 
-## Planned technology stack
+The platform is being built with a local-first architecture, with an optional AWS-backed deployment mode planned for later development.
 
-| Area | Technology |
-| --- | --- |
-| Frontend | React, TypeScript, Tailwind CSS |
+**Project Status:** Under Active Development
+
+---
+
+## 🎯 Project Objectives
+
+- Simplify application deployment through a self-service interface.
+- Automate Docker-based application builds and deployments.
+- Provide centralized project and environment management.
+- Track deployment status, logs, and application health.
+- Support local development and optional AWS infrastructure.
+- Maintain a modular architecture that separates deployment orchestration from infrastructure providers.
+
+## ✨ Features
+
+### Implemented
+
+- [x] Git repository initialization and structured project organization.
+- [x] FastAPI backend with health monitoring endpoint.
+- [x] React + TypeScript frontend.
+- [x] Docker Compose-based PostgreSQL and Redis environment.
+- [x] Frontend-to-backend connectivity monitoring.
+- [x] User registration and authentication.
+- [x] Secure password hashing using Argon2id.
+- [x] JWT-based access-token authentication.
+- [x] Refresh-token rotation and reuse detection.
+- [x] HttpOnly refresh-token cookies.
+- [x] Protected API endpoints.
+- [x] PostgreSQL integration using SQLAlchemy.
+- [x] Database migrations using Alembic.
+- [x] Automated backend authentication tests.
+
+### Planned
+
+- [ ] Project and environment management.
+- [ ] Application source-code upload through ZIP files.
+- [ ] Docker image building.
+- [ ] Asynchronous deployment orchestration.
+- [ ] Application container lifecycle management.
+- [ ] Application routing and generated public URLs.
+- [ ] Deployment history and rollback.
+- [ ] Build and runtime logs.
+- [ ] Application health monitoring.
+- [ ] AWS-backed storage, image registry, and compute integration.
+- [ ] Final integration, testing, and documentation.
+
+---
+
+## 🏗️ Architecture Overview
+
+CloudDeploy follows a modular monolith architecture with a separation between the control plane and deployment infrastructure.
+
+**Control Plane**
+
+Responsible for:
+- User authentication and authorization.
+- Project and environment management.
+- Deployment configuration.
+- Deployment lifecycle management.
+- Logs, status, and monitoring information.
+
+**Deployment Infrastructure**
+
+Planned responsibilities:
+- Application source management.
+- Docker image building.
+- Container execution.
+- Application networking and routing.
+- Infrastructure provider integration.
+
+### Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Styling | Tailwind CSS |
 | Backend | Python, FastAPI |
-| Data access | SQLAlchemy, Alembic |
 | Database | PostgreSQL |
-| Queue and workers | Redis, Celery |
-| Containers | Docker Engine, Docker SDK for Python |
-| Local routing | Traefik |
-| Local storage | Filesystem |
-| AWS (optional phase) | S3, ECR, EC2 Docker, boto3, IAM |
-| Tests | Pytest, Vitest, Playwright |
-| CI | GitHub Actions |
+| ORM | SQLAlchemy |
+| Migrations | Alembic |
+| Authentication | JWT, Argon2id, HttpOnly cookies |
+| Cache / Queue Infrastructure | Redis (local service configured) |
+| Containerization | Docker, Docker Compose |
+| Cloud Infrastructure | AWS (planned) |
+| Backend Testing | Pytest |
+| Frontend Build | Vite, TypeScript |
 
-Technologies are introduced only in the phase that needs them. Nothing in this table
-is installed or configured yet unless the development status below says so.
+---
 
-## Repository structure
+## 📁 Repository Structure
 
 ```text
-clouddeploy/
-├── frontend/                 # Vite + React + TypeScript dashboard
-│   ├── src/
-│   │   ├── features/auth/    # Login, registration, and profile views
-│   │   └── services/        # API clients (health, auth)
-│   ├── index.html
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── vite.config.ts
-├── backend/                  # FastAPI API
+CloudDeploy/
+│
+├── backend/
 │   ├── app/
-│   │   ├── api/              # Routers and shared dependencies
-│   │   ├── core/             # Configuration, logging, security helpers
-│   │   ├── domain/           # Provider-neutral exceptions
-│   │   ├── infrastructure/   # Database engine, session, and ORM models
-│   │   ├── modules/          # auth and users modules
-│   │   └── main.py
-│   ├── migrations/           # Alembic migration versions
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── domain/
+│   │   ├── infrastructure/
+│   │   │   └── database/
+│   │   └── modules/
+│   │       ├── auth/
+│   │       └── users/
+│   │
+│   ├── migrations/
 │   ├── tests/
-│   ├── alembic.ini
 │   ├── requirements.txt
-│   ├── requirements-dev.txt
-│   └── pytest.ini
+│   └── alembic.ini
+│
+├── frontend/
+│   ├── src/
+│   │   ├── features/
+│   │   └── services/
+│   ├── package.json
+│   └── vite.config.ts
+│
 ├── infrastructure/
-│   ├── local/                # Local infrastructure (currently Compose lives at root)
-│   └── aws/                  # AWS configuration and notes (later phase)
+│   ├── local/
+│   └── aws/
+│
 ├── docs/
-│   ├── decisions/            # Architecture Decision Records
+│   ├── decisions/
 │   └── development-conventions.md
-├── scripts/                  # Developer and operational helper scripts
-├── docker-compose.yml        # PostgreSQL and Redis for local development
-├── AGENTS.md                 # Permanent instructions for coding agents
-├── PROJECT_STATUS.md         # Verified current state and handoff notes
+│
+├── scripts/
+│
+├── docker-compose.yml
+├── .env.example
+├── .gitignore
+├── AGENTS.md
+├── PROJECT_STATUS.md
+├── README.md
+│
 ├── clouddeploy_architecture.md
 ├── clouddeploy_product_specification.md
-├── clouddeploy_execution_plan.md
-├── .env.example
-└── README.md
+└── clouddeploy_execution_plan.md
 ```
 
-The three root markdown documents are the approved architecture, product
-specification, and execution plan. They are the source of truth for scope.
+---
 
-## Prerequisites
+## ⚙️ Local Development Setup
 
-- Git 2.40 or newer.
-- Node.js 22.12 or newer and npm (required by Vite 8).
-- Python 3.11 or newer.
-- Docker Engine with Docker Compose v2 or newer. PostgreSQL and Redis run as
-  containers; local installations are not required.
+### Prerequisites
 
-Optional, only for the AWS phase:
+Install the following:
 
-- An AWS account eligible for the applicable Free account plan or legacy Free Tier
-  allowances. No AWS credentials are required for local development.
+- Python 3.11+
+- Node.js and npm
+- Docker Desktop
+- Git
 
-Verified on the current development machine during Step 2: Git 2.49.0, Node.js
-22.19.0, npm 10.9.3, Python 3.11.9, Docker 29.2.1, Docker Compose v5.0.2.
+### 1. Clone the repository
 
-## Getting started
+```bash
+git clone https://github.com/YOUR_USERNAME/CloudDeploy.git
+cd CloudDeploy
+```
 
-### 1. Create the local environment file
+### 2. Configure environment variables
 
-Run from the repository root. The root `.env` is used by Docker Compose, the backend,
-and (through `envDir`) the frontend.
+Create your local environment file:
 
-PowerShell:
+**Windows PowerShell:**
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-macOS/Linux:
+Review `.env` and configure the required local values.
 
-```bash
-cp .env.example .env
-```
+Never commit `.env` or actual credentials to GitHub.
 
-Edit `.env` and replace `POSTGRES_PASSWORD` with a local development password. Set
-`AUTH_SECRET_KEY` to a unique random value of at least 32 characters, for example:
-
-```powershell
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-The remaining defaults work for local development. `.env` is ignored by Git.
-
-### 2. Start PostgreSQL and Redis
+### 3. Start PostgreSQL and Redis
 
 ```bash
 docker compose up -d
+```
+
+Verify the services:
+
+```bash
 docker compose ps
 ```
 
-Both services must report `healthy`. PostgreSQL data is kept in the
-`clouddeploy_postgres_data` volume; Redis is intentionally ephemeral. PostgreSQL and
-Redis ports bind to `127.0.0.1` only.
+Both PostgreSQL and Redis should report healthy.
 
-### 3. Apply database migrations
+### 4. Set up the backend
 
-```bash
-cd backend
-.\.venv\Scripts\python.exe -m alembic upgrade head
-```
-
-macOS/Linux:
-
-```bash
-cd backend
-.venv/bin/python -m alembic upgrade head
-```
-
-### 4. Start the backend
-
-PowerShell:
+Open a terminal:
 
 ```powershell
 cd backend
+
 python -m venv .venv
+
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements-dev.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+pip install -r requirements.txt
 ```
 
-macOS/Linux:
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements-dev.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Verify the API from another terminal:
+Apply database migrations:
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
+python -m alembic upgrade head
+```
+
+Start FastAPI:
+
+```powershell
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Backend:
+
+```text
+http://127.0.0.1:8000
+```
+
+API documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### 5. Set up the frontend
+
+Open another terminal:
+
+```powershell
+cd frontend
+
+npm install
+
+npm run dev
+```
+
+Frontend:
+
+```text
+http://127.0.0.1:5173
+```
+
+### 6. Verify backend health
+
+Open:
+
+```text
+http://127.0.0.1:8000/health
 ```
 
 Expected response:
 
 ```json
-{"status":"ok","service":"CloudDeploy API","environment":"development"}
+{
+  "status": "ok",
+  "service": "CloudDeploy API",
+  "environment": "development"
+}
 ```
 
-Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+### 7. Run backend tests
 
-### 5. Start the frontend
-
-In a second terminal:
+From the backend directory:
 
 ```powershell
-cd frontend
-npm install
-npm run dev
+python -m pytest -v
 ```
 
-Open `http://127.0.0.1:5173`. The page reports `Backend connected` and shows the
-service name and environment. If the backend is stopped, the page reports
-`Backend unreachable` and offers a retry button instead of failing silently.
+### 8. Stop the local environment
 
-The frontend reads `VITE_API_BASE_URL` from the repository-root `.env`. Restart the
-Vite dev server after changing it.
+Stop the frontend and backend using `Ctrl+C`.
 
-### 6. Run backend tests
-
-The test suite uses a separate PostgreSQL database (`clouddeploy_test` by default),
-creates it when needed, and applies all migrations to it. Development data is never
-modified. The tests skip themselves when PostgreSQL is not reachable.
-
-PowerShell:
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest
-```
-
-macOS/Linux:
+Then stop Docker services:
 
 ```bash
-cd backend
-.venv/bin/python -m pytest
+docker compose down
 ```
 
-### 7. Stop the development environment
+**Important:** Do not use `docker compose down -v` unless you intentionally want to delete the persistent PostgreSQL volume and its data.
 
-- Stop the backend and frontend with `Ctrl+C` in their terminals.
-- Stop and remove the containers while keeping PostgreSQL data:
+---
 
-  ```bash
-  docker compose down
-  ```
+## 🔌 API Endpoints
 
-- To also delete the PostgreSQL volume (all local database data):
+The following endpoints are currently implemented.
 
-  ```bash
-  docker compose down -v
-  ```
+| Method | Endpoint | Description | Authentication |
+|---|---|---|---|
+| GET | `/health` | Backend health check | No |
+| POST | `/api/v1/auth/register` | Register a user | No |
+| POST | `/api/v1/auth/login` | Authenticate a user | No |
+| POST | `/api/v1/auth/refresh` | Refresh access token | Refresh cookie |
+| POST | `/api/v1/auth/logout` | Invalidate refresh session | Refresh cookie |
+| GET | `/api/v1/users/me` | Retrieve current user | Yes |
+| POST | `/api/v1/users/me/password` | Change account password | Yes |
 
-  This destroys the development database. Do not run it without approval.
+---
 
-## Authentication
+## 🔐 Security
 
-Authentication is implemented in `backend/app/modules/auth/`. Passwords are hashed
-with Argon2id. Access tokens are short-lived JWTs returned in the response body and
-kept in memory by the frontend. Refresh tokens are opaque random values, stored
-only as SHA-256 hashes, rotated on every use, and delivered as an `HttpOnly`
-cookie (`SameSite=Lax`, `Secure` in production) scoped to `/api/v1/auth`. Presenting
-an already rotated refresh token is treated as reuse and revokes that user's
-sessions.
+Security is considered throughout the development process.
 
-```http
-POST /api/v1/auth/register
-POST /api/v1/auth/login
-POST /api/v1/auth/refresh
-POST /api/v1/auth/logout
-GET  /api/v1/users/me
-POST /api/v1/users/me/password
-```
+Current security measures include:
 
-The dashboard at `http://127.0.0.1:5173` provides registration, sign-in, sign-out,
-and an authenticated profile panel.
+- Argon2id password hashing.
+- JWT signature and expiration validation.
+- Short-lived access tokens.
+- Hashed refresh-token storage.
+- Refresh-token rotation and reuse detection.
+- HttpOnly refresh-token cookies.
+- Environment-based secret management.
+- Protected API endpoints.
+- User identity derived from validated authentication credentials.
+- Restricted CORS configuration.
+- Generic authentication error responses.
 
-## Environment variables
+Additional infrastructure and application isolation controls will be addressed as deployment functionality is introduced.
 
-`.env.example` is the reference. Copy it to `.env`; never commit `.env`.
+---
 
-| Variable | Purpose |
-| --- | --- |
-| `CLOUDDEPLOY_ENV` | Runtime environment: `development`, `test`, or `production`. |
-| `BACKEND_HOST` | Backend bind address. Default `127.0.0.1`. |
-| `BACKEND_PORT` | Backend port. Default `8000`. |
-| `CORS_ALLOW_ORIGINS` | Comma-separated browser origins allowed to call the API. |
-| `POSTGRES_USER` | Local PostgreSQL user used by Compose. |
-| `POSTGRES_PASSWORD` | Local PostgreSQL password used by Compose; replace the placeholder. |
-| `POSTGRES_DB` | Local PostgreSQL database name. |
-| `POSTGRES_PORT` | Host port bound to PostgreSQL on `127.0.0.1`. Default `5432`. |
-| `REDIS_PORT` | Host port bound to Redis on `127.0.0.1`. Default `6379`. |
-| `DATABASE_URL` | SQLAlchemy connection URL. The `postgresql+psycopg` driver suffix selects psycopg 3. |
-| `REDIS_URL` | Reserved for the queue connection introduced in a later step. |
-| `TEST_DATABASE_NAME` | Database used by the test suite. Default `clouddeploy_test`. |
-| `AUTH_SECRET_KEY` | Signing key for access tokens and application secrets. Required, minimum 32 characters. |
-| `AUTH_ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime. Default `15`. |
-| `AUTH_REFRESH_TOKEN_EXPIRE_DAYS` | Refresh-token lifetime. Default `7`. |
-| `AUTH_LOGIN_MAX_ATTEMPTS` | Failed logins before a temporary lockout. Default `5`. |
-| `AUTH_LOGIN_LOCKOUT_SECONDS` | Lockout duration after too many failed logins. Default `300`. |
-| `VITE_API_BASE_URL` | Backend base URL used by the frontend. |
+## ☁️ AWS Integration
 
-The backend validates every variable above at startup and fails fast with a clear
-error for invalid or missing values.
+CloudDeploy is being designed to support two execution modes:
 
-## Development status
+1. **Standalone Mode:** Local infrastructure using Docker.
+2. **AWS Mode:** Cloud-backed deployment infrastructure.
 
-| Execution step | Status |
-| --- | --- |
-| 1. Requirements freeze and repository initialization | Complete |
-| 2. Local development environment and application skeleton | Complete |
-| 3. Authentication and authorization | Complete |
-| 4. Project and environment management | Not started |
-| 5. Local Docker runtime integration | Not started |
-| 6. ZIP upload, source validation, and build engine | Not started |
-| 7. Asynchronous deployment orchestration | Not started |
-| 8. Application routing and generated URLs | Not started |
-| 9. History, rollback, logs, and monitoring | Not started |
-| 10. Standalone product completion | Not started |
-| 11. AWS Free Tier eligibility verification | Not started |
-| 12. AWS storage and image registry adapters | Not started |
-| 13. AWS EC2 Docker runtime | Not started |
-| 14. Final integration, CI, documentation, and release | Not started |
+The AWS implementation will be introduced only after the standalone deployment workflow is functional.
 
-Implemented: a FastAPI process with `GET /health`, SQLAlchemy and Alembic with a
-PostgreSQL-backed `users` and `refresh_tokens` schema, registration, login,
-refresh-token rotation, logout, a protected current-user endpoint, a React
-dashboard with sign-in/sign-out and a profile panel, and local PostgreSQL/Redis
-containers with health checks.
+The project follows a strict AWS cost constraint:
 
-Not implemented: project or deployment models, Docker builds, workers, routing,
-AWS integration, or any Step 4+ feature. Redis is not used by the application yet;
-the container is ready for the steps that need it.
+- Use only services covered by the account's verified Free Tier allowance or credits.
+- Verify account eligibility before provisioning.
+- Avoid services that introduce unapproved charges.
+- Keep AWS integration optional.
+- Preserve local functionality independently of AWS.
 
-## Documentation
+No AWS deployment functionality is currently implemented.
 
-- [Architecture](clouddeploy_architecture.md)
-- [Product specification](clouddeploy_product_specification.md)
-- [Execution plan](clouddeploy_execution_plan.md)
-- [Agent instructions](AGENTS.md)
-- [Project status and handoff](PROJECT_STATUS.md)
-- [Development conventions](docs/development-conventions.md)
-- [Architecture Decision Records](docs/decisions/)
+---
 
-## Security notes
+## 🗺️ Development Roadmap
 
-- Never commit real `.env` files, credentials, tokens, or private keys.
-- Deployed application containers must never receive the platform Docker socket.
-- Docker containers alone are not a complete security boundary for hostile code;
-  stronger build and runtime isolation is required before accepting arbitrary
-  untrusted workloads.
+| Phase | Milestone | Status |
+|---|---|---|
+| 1 | Repository initialization | Completed |
+| 2 | Development environment and project skeleton | Completed |
+| 3 | Authentication and database foundation | Completed |
+| 4 | Project and environment management | Next |
+| 5 | Local Docker runtime integration | Planned |
+| 6 | ZIP upload and Docker image building | Planned |
+| 7 | Asynchronous deployment orchestration | Planned |
+| 8 | Application routing and generated URLs | Planned |
+| 9 | Deployment history, rollback, logs and monitoring | Planned |
+| 10 | Standalone product hardening | Planned |
+| 11 | AWS Free Tier eligibility and cost verification | Planned |
+| 12 | AWS storage and container registry integration | Planned |
+| 13 | AWS EC2 deployment runtime | Planned |
+| 14 | Final integration and release | Planned |
+
+---
+
+## 🧪 Testing Strategy
+
+The project uses automated backend tests to verify:
+
+- Authentication and authorization.
+- Database operations.
+- API behavior.
+- Input validation.
+- Token lifecycle and security.
+- Database migration compatibility.
+
+Frontend production builds are verified using TypeScript and Vite.
+
+Additional integration and end-to-end tests will be introduced as deployment features are implemented.
+
+---
+
+## 📌 Project Development Principles
+
+- Local-first development.
+- Modular monolith architecture.
+- Clear separation of control plane and deployment infrastructure.
+- Minimal dependencies and services.
+- Secure authentication and authorization.
+- Automated testing at every development milestone.
+- Incremental implementation with verified checkpoints.
+- Strict adherence to AWS cost constraints.
+
+---
+
+## 📄 Project Documentation
+
+Detailed project documentation is available in the repository:
+
+- `clouddeploy_architecture.md` — System architecture and technical design.
+- `clouddeploy_product_specification.md` — Product requirements and scope.
+- `clouddeploy_execution_plan.md` — Sequential implementation plan.
+- `AGENTS.md` — Permanent instructions for coding agents.
+- `PROJECT_STATUS.md` — Current implementation status and portable agent handoff.
+- `docs/decisions/` — Architecture decision records.
+
+---
+
+## 👨‍💻 Development Status
+
+CloudDeploy is actively under development.
+
+The initial development foundation, authentication system, and database migration infrastructure have been implemented and verified. The next milestone is project and environment management, followed by local Docker-based application deployment.
+
+The goal is to build a functional, understandable, and cost-conscious deployment platform while keeping the architecture practical and extensible.
+
+---
+
+**CloudDeploy — Simplifying Application Deployment.**

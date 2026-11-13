@@ -55,7 +55,7 @@ async function readErrorDetail(response: Response): Promise<string> {
   return `Request failed with status ${response.status}`;
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   path: string,
   init: RequestInit = {},
   retryOnUnauthorized = true,

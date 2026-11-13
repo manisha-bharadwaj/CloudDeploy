@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { LoginForm, RegisterForm } from "./features/auth/AuthForms";
 import { ProfilePanel } from "./features/auth/ProfilePanel";
+import { ProjectDetailView } from "./features/projects/ProjectDetailView";
+import { ProjectsView } from "./features/projects/ProjectsView";
 import {
   login,
   logout,
@@ -17,6 +19,7 @@ type HealthState =
   | { status: "error"; message: string };
 
 type AuthMode = "login" | "register";
+type Page = { name: "projects" } | { name: "project"; id: string };
 
 const STATUS_STYLES: Record<HealthState["status"], string> = {
   loading: "bg-amber-400/10 text-amber-300 ring-amber-400/30",
@@ -39,6 +42,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [page, setPage] = useState<Page>({ name: "projects" });
 
   const retryHealth = useCallback(() => setHealthAttempt((current) => current + 1), []);
 
@@ -94,8 +98,11 @@ export default function App() {
     setAuthError(null);
     try {
       const session =
-        authMode === "login" ? await login(email, password) : await register(email, password);
+        authMode === "login"
+          ? await login(email, password)
+          : await register(email, password);
       setUser(session.user);
+      setPage({ name: "projects" });
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Authentication failed");
     } finally {
@@ -108,6 +115,7 @@ export default function App() {
     try {
       await logout();
       setUser(null);
+      setPage({ name: "projects" });
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Sign out failed");
     } finally {
@@ -116,18 +124,28 @@ export default function App() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-6 py-12 text-slate-100">
-      <section className="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900/70 p-8 shadow-xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-400">
-          CloudDeploy
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight">
-          Development environment
-        </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          This page verifies that the React frontend can reach the FastAPI health
-          endpoint and authenticate a user.
-        </p>
+    <main className="flex min-h-screen items-start justify-center bg-slate-950 px-6 py-12 text-slate-100">
+      <section className="w-full max-w-3xl rounded-2xl border border-slate-800 bg-slate-900/70 p-8 shadow-xl">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-400">
+              CloudDeploy
+            </p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight">
+              {user ? "Your projects" : "Development environment"}
+            </h1>
+            <p className="mt-2 text-sm text-slate-400">
+              {user
+                ? "Create projects and their environments. Builds and deployments arrive in a later step."
+                : "This page verifies that the React frontend can reach the FastAPI health endpoint and authenticate a user."}
+            </p>
+          </div>
+          {user ? (
+            <div className="w-full max-w-64 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+              <ProfilePanel user={user} busy={authBusy} onLogout={handleLogout} />
+            </div>
+          ) : null}
+        </div>
 
         <div className="mt-8 rounded-xl border border-slate-800 bg-slate-950/60 p-5">
           <div
@@ -178,12 +196,15 @@ export default function App() {
           {!sessionChecked ? (
             <p className="text-sm text-slate-400">Checking for an active session…</p>
           ) : user ? (
-            <>
-              <p className="text-sm font-semibold text-emerald-300">Signed in</p>
-              <div className="mt-4">
-                <ProfilePanel user={user} busy={authBusy} onLogout={handleLogout} />
-              </div>
-            </>
+            page.name === "projects" ? (
+              <ProjectsView onOpenProject={(id) => setPage({ name: "project", id })} />
+            ) : (
+              <ProjectDetailView
+                projectId={page.id}
+                onBack={() => setPage({ name: "projects" })}
+                onDeleted={() => setPage({ name: "projects" })}
+              />
+            )
           ) : (
             <>
               <div className="flex items-center justify-between">
@@ -226,7 +247,7 @@ export default function App() {
           API base URL: {API_BASE_URL}
         </p>
         <p className="mt-2 text-xs text-slate-500">
-          Projects, builds, and deployments are not implemented yet.
+          Builds, deployments, and routing are not implemented yet.
         </p>
       </section>
     </main>
