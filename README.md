@@ -252,6 +252,8 @@ Measured locally with unmodified [`scripts/benchmark_api.py`](scripts/benchmark_
 2. **`frontend-ci`** — Node.js 22, `npm ci`, `npx tsc --noEmit`, `npx vitest run`, and `npm run build`.
 3. **`compose-and-e2e`** — `docker compose config --quiet`, live FastAPI + Vite + PostgreSQL, and Playwright Chromium E2E tests (uploads artifacts on failure).
 
+**Latest verified green CI run (all 3 jobs passed):** [`actions/runs/51659201711`](https://github.com/manisha-bharadwaj/CloudDeploy/actions/runs/51659201711) (`backend-ci`, `frontend-ci`, and `compose-and-e2e` succeeded on commit `7cae489`).
+
 ---
 
 ## Known Limitations & Future Scope

@@ -189,7 +189,7 @@ Planned, not installed: boto3, GitHub Actions.
   - Playwright E2E (2026-12-24, unchanged app/test code): `1 passed (5.5s)` (`1440×900`, `768×1024`, `390×844` overflow checks).
   - API benchmark (reproduced `2026-12-24T19:43:47Z`, raw JSON `docs/interview-evidence/benchmark-results.json`, `200` reqs × `10` concurrency, single-worker Uvicorn without `--reload`, live PostgreSQL `16.16` cold boot `Up 5s`): **5/6** lightweight endpoints `< 300 ms` p95 (`40.46 – 248.10 ms`, `0.00%` error rate); `GET /api/v1/projects/{id}/health` measured `300.22 ms` p95 (`+0.22 ms`, vs `175.06 ms` on the earlier warm DB run).
   - Infrastructure (2026-12-25): `docker compose config --quiet` exit `0`; Postgres, Redis, and Traefik all `healthy`; `alembic current` is `f6a9c2d4e3b1 (head)`; `0` orphaned managed containers; Traefik dynamic dir clean (only `.gitkeep`).
-  - CI workflow (2026-12-25): `.github/workflows/ci.yml` `cache-dependency-path` fixed to `backend/requirements*.txt`; validated with PyYAML (`['backend-ci', 'frontend-ci', 'compose-and-e2e']`) and Fernet test keys; cloud run occurs once pushed to GitHub.
+  - CI workflow (2026-12-25): `.github/workflows/ci.yml` `cache-dependency-path` fixed to `backend/requirements*.txt`; fixed `.gitignore` unanchored `build/` rule excluding `backend/app/providers/build/` (`7cae489`). **Verified green on GitHub Actions:** run [`51659201711`](https://github.com/manisha-bharadwaj/CloudDeploy/actions/runs/51659201711) (`backend-ci`, `frontend-ci`, and `compose-and-e2e` all `success`).
 
 ## 11. Architecture decisions
 
