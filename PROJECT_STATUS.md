@@ -200,7 +200,7 @@ Existing ADRs: ADR-001 modular monolith, ADR-002 control-plane/data-plane separa
 - **Branch:** `main`.
 - **Latest commit in history:** `1ed2e9f` (Steps 1–10 changes are currently uncommitted in the working tree; confirm with `git status` before starting new work).
 - **Earlier commits:** `8032a02` Step 3 auth, `9bde0a0` Step 2 skeleton, `c13561b` repository baseline.
-- **Verified checks:** Backend `234 passed, 1 skipped, 0 failed, 0 warnings` (`106.79s`); Alembic `f6a9c2d4e3b1 (head)` (7 migrations, 14 app tables); `docker compose config --quiet` valid; real Docker + Traefik + PG E2E journey test passed; frontend freshly verified via `tsc --noEmit`, Vitest (`7 passed`), `vite build` (`386ms`), and Playwright Chrome E2E (`1 passed (5.5s)`, unchanged code); reproduced API benchmark `5/6` `< 300 ms` p95 on cold DB boot (`GET /projects/{id}/health` `300.22 ms`, `0.00%` errors, raw artifact `docs/interview-evidence/benchmark-results.json`); `.github/workflows/ci.yml` (`backend/requirements*.txt` cache fix) YAML + Fernet keys validated locally.
+- **Verified checks (post-merge `c8c42ef`):** Backend `234 passed, 1 skipped, 0 failed, 0 warnings` (`150.16s`); Alembic `f6a9c2d4e3b1 (head)` (7 migrations, 14 app tables); `docker compose config --quiet` valid; real Docker + Traefik + PG E2E journey test passed; frontend freshly verified via `tsc --noEmit`, Vitest (`7 passed`), `vite build` (`373ms`), and 5 real `1440×900` screenshots captured into `docs/images/`; reproduced API benchmark `5/6` `< 300 ms` p95 on cold DB boot (`GET /projects/{id}/health` `300.22 ms`, `0.00%` errors, raw artifact `docs/interview-evidence/benchmark-results.json`).
 
 ## 13. Known issues and deferred work
 

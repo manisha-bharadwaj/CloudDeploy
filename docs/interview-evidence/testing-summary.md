@@ -1,6 +1,6 @@
 # Automated Testing Summary
 
-Last verified: **2026-12-24**
+Last verified: **2026-12-25** (post-merge against target `manisha-bharadwaj/CloudDeploy` history `c8c42ef`)
 
 Every test is assigned to **one** category below — **zero double-counting**.
 
@@ -13,11 +13,11 @@ Every test is assigned to **one** category below — **zero double-counting**.
 | Frontend E2E (`npx playwright test`) | 1 | 0 | 0 | 1 |
 | **Combined** | **242** | **1** | **0** | **243** |
 
-- **Backend execution:** `234 passed, 1 skipped in 106.79s (0:01:46)`, `0` warnings.
+- **Backend execution (post-merge):** `234 passed, 1 skipped in 150.16s (0:02:30)`, `0` warnings.
 - **Single skip reason:** `tests/test_storage_and_build_providers_unit.py:400` (`test_local_docker_build_provider_rejects_symlink_dockerfile`) — `OS does not permit creating symbolic links without elevation.` (unprivileged Windows host; runs on Linux/CI or elevated Windows).
-- **Frontend unit execution:** `2 passed (2)` files, `7 passed (7)` tests (`envVarsAndAuth.test.tsx`, `pollingAndLifecycle.test.tsx`).
+- **Frontend unit execution (post-merge):** `2 passed (2)` files, `7 passed (7)` tests (`7.84s`; `envVarsAndAuth.test.tsx`, `pollingAndLifecycle.test.tsx`).
 - **Frontend E2E execution:** `1 passed (5.5s)` (`e2e/local-journey.spec.ts` against live FastAPI + Vite + PostgreSQL + Chrome, including responsive overflow checks at `1440×900`, `768×1024`, and `390×844`).
-- **Static & build checks:** `npx tsc --noEmit` (passed, 0 errors), `npm run build` (passed, `364ms`, `dist/assets/index-DGg8OdQK.js` `305.38 kB`), `docker compose config --quiet` (exit `0`), `alembic current` (`f6a9c2d4e3b1 (head)`).
+- **Static & build checks (post-merge):** `npx tsc --noEmit` (passed, 0 errors), `npm run build` (passed, `373ms`, `dist/assets/index-DGg8OdQK.js` `305.38 kB`), `docker compose config --quiet` (exit `0`), `alembic current` (`f6a9c2d4e3b1 (head)`).
 
 ## Categorized Breakdown (Zero Double-Counting)
 
