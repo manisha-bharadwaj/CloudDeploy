@@ -1,4 +1,4 @@
-# CloudDeploy Lite
+# CloudDeploy 
 
 **Self-Service Containerized HTTP Application Deployment Platform**
 
