@@ -54,6 +54,7 @@ blob-report/
 *.log
 tmp/
 temp/
+infrastructure/local/traefik/dynamic/*.yml
 
 # ---------------------------------------------------------------------------
 # IDE and editors

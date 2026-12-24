@@ -62,7 +62,7 @@ export async function requestJson<T>(
 ): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
-  if (init.body) {
+  if (init.body && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
   const token = getAccessToken();
@@ -154,6 +154,39 @@ export async function logout(): Promise<void> {
 
 export async function fetchCurrentUser(): Promise<AuthUser> {
   return requestJson<AuthUser>("/api/v1/users/me");
+}
+
+export type AuditLogEntry = {
+  id: string;
+  user_id: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  ip_address: string | null;
+  detail: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  await requestJson<void>("/api/v1/users/me/password", {
+    method: "POST",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+export async function listAuditLogs(
+  limit = 50,
+  offset = 0,
+): Promise<AuditLogEntry[]> {
+  return requestJson<AuditLogEntry[]>(
+    `/api/v1/users/me/audit-logs?limit=${encodeURIComponent(String(limit))}&offset=${encodeURIComponent(String(offset))}`,
+  );
 }
 
 export async function restoreSession(): Promise<AuthUser | null> {

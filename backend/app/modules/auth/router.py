@@ -12,6 +12,7 @@ from app.domain.exceptions import (
     RefreshTokenReuseError,
 )
 from app.infrastructure.database.session import get_db
+from app.modules.audit.service import extract_client_ip, record_audit_event
 from app.modules.auth.schemas import (
     LoginRequest,
     RegisterRequest,
@@ -62,6 +63,7 @@ def _throttle_key(request: Request, email: str) -> str:
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(
     payload: RegisterRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
@@ -75,6 +77,14 @@ def register(
         ) from error
 
     access_token, expires_in, refresh_token = issue_session(db, user)
+    record_audit_event(
+        db,
+        user_id=user.id,
+        action="auth.register",
+        resource_type="user",
+        resource_id=str(user.id),
+        ip_address=extract_client_ip(request),
+    )
     _set_refresh_cookie(response, refresh_token, settings)
     return TokenResponse(
         access_token=access_token,
@@ -106,12 +116,28 @@ def login(
         user = authenticate_user(db, payload.email, payload.password)
     except AuthenticationError as error:
         throttle.record_failure(throttle_key)
+        record_audit_event(
+            db,
+            user_id=None,
+            action="auth.login.failed",
+            resource_type="user",
+            ip_address=extract_client_ip(request),
+            detail={"reason": "invalid_credentials"},
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=str(error)
         ) from error
 
     throttle.reset(throttle_key)
     access_token, expires_in, refresh_token = issue_session(db, user)
+    record_audit_event(
+        db,
+        user_id=user.id,
+        action="auth.login.succeeded",
+        resource_type="user",
+        resource_id=str(user.id),
+        ip_address=extract_client_ip(request),
+    )
     _set_refresh_cookie(response, refresh_token, settings)
     return TokenResponse(
         access_token=access_token,
@@ -159,6 +185,13 @@ def logout(request: Request, db: Session = Depends(get_db)) -> Response:
     presented_token = request.cookies.get(settings.refresh_cookie_name)
     if presented_token:
         revoke_refresh_token(db, presented_token)
+        record_audit_event(
+            db,
+            user_id=None,
+            action="auth.logout",
+            resource_type="session",
+            ip_address=extract_client_ip(request),
+        )
 
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     _clear_refresh_cookie(response, settings)

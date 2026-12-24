@@ -72,7 +72,7 @@ def test_user_email_is_unique(engine) -> None:
     assert ("email",) in unique_constraints or ("email",) in indexes
 
 
-def test_upgrade_preserves_existing_authentication_data() -> None:
+def test_upgrade_preserves_existing_authentication_data(test_database_url: str) -> None:
     """Upgrading from the previous revision must not lose existing rows.
 
     The check runs against a scratch database so that it cannot disturb the
@@ -82,15 +82,20 @@ def test_upgrade_preserves_existing_authentication_data() -> None:
     from sqlalchemy import create_engine
 
     scratch_name = "clouddeploy_migration_check"
+    connect_timeout = int(os.environ.get("PGCONNECT_TIMEOUT", "5"))
     admin_dsn = _admin_dsn()
     scratch_dsn = _dsn_for(scratch_name)
 
-    with psycopg.connect(admin_dsn, autocommit=True) as connection:
+    with psycopg.connect(
+        admin_dsn, autocommit=True, connect_timeout=connect_timeout
+    ) as connection:
         connection.execute(f'DROP DATABASE IF EXISTS "{scratch_name}"')
         connection.execute(f'CREATE DATABASE "{scratch_name}"')
 
     config = _alembic_config(scratch_dsn)
-    scratch_engine = create_engine(scratch_dsn)
+    scratch_engine = create_engine(
+        scratch_dsn, connect_args={"connect_timeout": connect_timeout}
+    )
     try:
         command.upgrade(config, "09311f48c781")
         with scratch_engine.begin() as connection:
@@ -110,10 +115,26 @@ def test_upgrade_preserves_existing_authentication_data() -> None:
         tables = set(inspect(scratch_engine).get_table_names())
 
         assert email == "preserve@example.com"
-        assert {"users", "projects", "environments"}.issubset(tables)
+        assert {
+            "users",
+            "projects",
+            "environments",
+            "builds",
+            "deployments",
+            "deployment_events",
+            "domains",
+            "health_checks",
+            "metric_samples",
+            "environment_variables",
+            "audit_logs",
+            "github_connections",
+            "webhook_deliveries",
+        }.issubset(tables)
     finally:
         scratch_engine.dispose()
-        with psycopg.connect(admin_dsn, autocommit=True) as connection:
+        with psycopg.connect(
+            admin_dsn, autocommit=True, connect_timeout=connect_timeout
+        ) as connection:
             connection.execute(f'DROP DATABASE IF EXISTS "{scratch_name}"')
 
 
@@ -121,4 +142,17 @@ def test_project_and_environment_tables_exist(engine) -> None:
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
 
-    assert {"projects", "environments"}.issubset(tables)
+    assert {
+        "projects",
+        "environments",
+        "builds",
+        "deployments",
+        "deployment_events",
+        "domains",
+        "health_checks",
+        "metric_samples",
+        "environment_variables",
+        "audit_logs",
+        "github_connections",
+        "webhook_deliveries",
+    }.issubset(tables)

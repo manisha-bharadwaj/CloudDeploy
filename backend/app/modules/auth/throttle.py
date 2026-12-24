@@ -22,33 +22,73 @@ class TooManyLoginAttemptsError(Exception):
 class _AttemptState:
     failures: int = 0
     locked_until: float = 0.0
+    last_seen: float = 0.0
 
 
 class LoginThrottle:
     """Track failed login attempts per key and lock the key out temporarily."""
 
-    def __init__(self, max_attempts: int, lockout_seconds: int) -> None:
+    def __init__(
+        self,
+        max_attempts: int,
+        lockout_seconds: int,
+        *,
+        entry_ttl_seconds: int | None = None,
+        max_entries: int = 10_000,
+    ) -> None:
         self._max_attempts = max_attempts
         self._lockout_seconds = lockout_seconds
+        self._entry_ttl_seconds = (
+            entry_ttl_seconds if entry_ttl_seconds is not None else max(lockout_seconds * 2, 600)
+        )
+        self._max_entries = max_entries
         self._attempts: dict[str, _AttemptState] = {}
         self._lock = threading.Lock()
 
+    def _evict_stale(self, now: float, *, enforce_cap: bool) -> None:
+        expired = [
+            key
+            for key, state in self._attempts.items()
+            if state.locked_until <= now and (now - state.last_seen) >= self._entry_ttl_seconds
+        ]
+        for key in expired:
+            self._attempts.pop(key, None)
+
+        if enforce_cap and len(self._attempts) >= self._max_entries:
+            # Prefer evicting unlocked entries with the oldest activity first.
+            removable = sorted(
+                self._attempts.items(),
+                key=lambda item: (item[1].locked_until > now, item[1].last_seen),
+            )
+            overflow = len(self._attempts) - self._max_entries + 1
+            for key, _ in removable[:overflow]:
+                self._attempts.pop(key, None)
+
     def check(self, key: str) -> None:
         """Raise TooManyLoginAttemptsError when the key is currently locked out."""
+        now = time.monotonic()
         with self._lock:
+            self._evict_stale(now, enforce_cap=False)
             state = self._attempts.get(key)
-            if state is not None and state.locked_until > time.monotonic():
+            if state is not None and state.locked_until > now:
                 raise TooManyLoginAttemptsError(
                     "Too many failed login attempts. Try again later."
                 )
 
     def record_failure(self, key: str) -> None:
         """Record a failed attempt and lock the key out when the limit is hit."""
+        now = time.monotonic()
         with self._lock:
-            state = self._attempts.setdefault(key, _AttemptState())
+            state = self._attempts.get(key)
+            self._evict_stale(now, enforce_cap=state is None)
+            state = self._attempts.get(key)
+            if state is None:
+                state = _AttemptState(last_seen=now)
+                self._attempts[key] = state
+            state.last_seen = now
             state.failures += 1
             if state.failures >= self._max_attempts:
-                state.locked_until = time.monotonic() + self._lockout_seconds
+                state.locked_until = now + self._lockout_seconds
                 state.failures = 0
 
     def reset(self, key: str) -> None:

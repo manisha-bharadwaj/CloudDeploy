@@ -1,0 +1,22 @@
+# Static Traefik configuration for local CloudDeploy routing (Step 8).
+# Dynamic route files are written by TraefikFileRoutingProvider into
+# /etc/traefik/dynamic. No Docker socket is mounted into Traefik or user apps.
+
+entryPoints:
+  web:
+    address: ":80"
+
+providers:
+  file:
+    directory: "/etc/traefik/dynamic"
+    watch: true
+
+api:
+  dashboard: false
+  insecure: false
+
+ping:
+  entryPoint: "web"
+
+log:
+  level: "INFO"

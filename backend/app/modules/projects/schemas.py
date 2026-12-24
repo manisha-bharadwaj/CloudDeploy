@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.modules.environments.schemas import EnvironmentResponse
 
@@ -37,6 +37,17 @@ def _clean_description(value: str | None) -> str | None:
     return stripped or None
 
 
+def _validate_health_check_path(value: str) -> str:
+    normalized = value.strip()
+    if not _HEALTH_PATH_PATTERN.match(normalized):
+        raise ValueError(
+            "Health check path must start with '/' and contain no spaces"
+        )
+    if ".." in normalized.split("/"):
+        raise ValueError("Health check path must not contain '..' segments")
+    return normalized
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
@@ -64,12 +75,7 @@ class ProjectCreate(BaseModel):
     @field_validator("health_check_path")
     @classmethod
     def _validate_health_path(cls, value: str) -> str:
-        normalized = value.strip()
-        if not _HEALTH_PATH_PATTERN.match(normalized):
-            raise ValueError(
-                "Health check path must start with '/' and contain no spaces"
-            )
-        return normalized
+        return _validate_health_check_path(value)
 
 
 class ProjectUpdate(BaseModel):
@@ -80,8 +86,22 @@ class ProjectUpdate(BaseModel):
     health_check_path: str | None = Field(default=None, max_length=255)
     runtime_provider: RuntimeProvider | None = None
 
-    _normalize_name = field_validator("name")(_clean_name)
     _normalize_description = field_validator("description")(_clean_description)
+
+    @field_validator("name")
+    @classmethod
+    def _validate_optional_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _clean_name(value)
+
+    @model_validator(mode="after")
+    def _reject_null_required_fields(self) -> "ProjectUpdate":
+        non_nullable = ("name", "application_port", "health_check_path", "runtime_provider")
+        for field_name in non_nullable:
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} must not be null")
+        return self
 
     @field_validator("slug")
     @classmethod
@@ -101,12 +121,7 @@ class ProjectUpdate(BaseModel):
     def _validate_health_path(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        normalized = value.strip()
-        if not _HEALTH_PATH_PATTERN.match(normalized):
-            raise ValueError(
-                "Health check path must start with '/' and contain no spaces"
-            )
-        return normalized
+        return _validate_health_check_path(value)
 
 
 class ProjectSummary(BaseModel):
@@ -120,6 +135,8 @@ class ProjectSummary(BaseModel):
     application_port: int
     health_check_path: str
     runtime_provider: str
+    status: str = "active"
+    deprecated_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

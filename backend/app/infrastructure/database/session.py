@@ -11,6 +11,7 @@ from app.core.config import get_settings
 
 _engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
+DEFAULT_DB_CONNECT_TIMEOUT_SECONDS = 5
 
 
 def get_engine() -> Engine:
@@ -18,10 +19,16 @@ def get_engine() -> Engine:
     global _engine
     if _engine is None:
         settings = get_settings()
+        connect_args = (
+            {"connect_timeout": DEFAULT_DB_CONNECT_TIMEOUT_SECONDS}
+            if settings.database_url.startswith("postgresql")
+            else {}
+        )
         _engine = create_engine(
             settings.database_url,
             pool_pre_ping=True,
             future=True,
+            connect_args=connect_args,
         )
     return _engine
 

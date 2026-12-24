@@ -16,6 +16,8 @@ from app.domain.exceptions import (
 )
 from app.infrastructure.database.models import User
 from app.infrastructure.database.session import get_db
+from app.modules.deployments.router import get_routing_provider, get_runtime_provider
+from app.modules.deployments.service import cleanup_environment_resources
 from app.modules.environments.schemas import (
     EnvironmentCreate,
     EnvironmentResponse,
@@ -37,6 +39,8 @@ from app.modules.environments.service import (
     update_environment as update_environment_service,
 )
 from app.modules.projects.service import get_project as get_project_service
+from app.providers.routing.base import RoutingProvider
+from app.providers.runtime.base import RuntimeProvider
 
 router = APIRouter(prefix="/api/v1", tags=["environments"])
 
@@ -137,9 +141,12 @@ def delete_environment(
     environment_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
+    runtime: Annotated[RuntimeProvider, Depends(get_runtime_provider)],
+    routing: Annotated[RoutingProvider, Depends(get_routing_provider)],
 ) -> Response:
-    """Delete one environment of a project owned by the authenticated user."""
+    """Delete one environment of a project owned by the authenticated user and clean up routes/containers."""
     environment = _get_environment_or_404(db, environment_id, current_user.id)
+    cleanup_environment_resources(db, environment, runtime, routing)
     delete_environment_service(db, environment)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

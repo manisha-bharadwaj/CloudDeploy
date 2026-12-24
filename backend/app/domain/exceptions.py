@@ -37,3 +37,51 @@ class DuplicateEnvironmentNameError(Exception):
 
 class InvalidProjectSlugError(Exception):
     """Raised when a project name or slug cannot produce a usable slug."""
+
+
+class BuildNotFoundError(Exception):
+    """Raised when a build does not exist or is not owned by the caller."""
+
+
+class InvalidSourceArchiveError(Exception):
+    """Raised when an uploaded source archive fails validation or extraction."""
+
+
+class SourceArchiveTooLargeError(Exception):
+    """Raised when an uploaded source archive exceeds the configured size limit."""
+
+
+class DeploymentNotFoundError(Exception):
+    """Raised when a deployment does not exist or is not owned by the caller."""
+
+
+class DeploymentConflictError(Exception):
+    """Raised when a deployment operation conflicts with current lifecycle state."""
+
+
+class EnvironmentVariableNotFoundError(Exception):
+    """Raised when an environment variable does not exist or is not owned by the caller."""
+
+
+class DuplicateEnvironmentVariableError(Exception):
+    """Raised when an environment variable key already exists in the environment."""
+
+
+class SecretConfigurationError(Exception):
+    """Raised when stored secrets cannot be encrypted or decrypted."""
+
+
+class QuotaExceededError(Exception):
+    """Raised when a user reaches a configured project or deployment quota."""
+
+
+class ProjectDeprecatedError(Exception):
+    """Raised when a mutating build/deploy action targets a deprecated project."""
+
+
+class GitHubConnectionNotFoundError(Exception):
+    """Raised when a project has no configured GitHub webhook connection."""
+
+
+class WebhookVerificationError(Exception):
+    """Raised when an incoming webhook signature or payload cannot be trusted."""

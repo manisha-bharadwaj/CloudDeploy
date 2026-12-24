@@ -29,5 +29,51 @@ services:
       retries: 12
       start_period: 5s
 
+  traefik:
+    image: traefik:v3.2
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mkdir -p /etc/traefik/dynamic /etc/traefik/dynamic-tmp
+        sync_routes() {
+          for f in /etc/traefik/dynamic-src/*.yml; do
+            [ -f "$$f" ] || continue
+            base=$$(basename "$$f")
+            dst="/etc/traefik/dynamic/$$base"
+            if [ ! -f "$$dst" ] || ! cmp -s "$$f" "$$dst"; then
+              cp "$$f" "/etc/traefik/dynamic-tmp/$$base" 2>/dev/null && mv -f "/etc/traefik/dynamic-tmp/$$base" "$$dst" 2>/dev/null || true
+            fi
+          done
+          for d in /etc/traefik/dynamic/*.yml; do
+            [ -f "$$d" ] || continue
+            base=$$(basename "$$d")
+            if [ ! -f "/etc/traefik/dynamic-src/$$base" ]; then
+              rm -f "$$d" 2>/dev/null || true
+            fi
+          done
+        }
+        sync_routes
+        (while true; do sleep 1; sync_routes; done) &
+        exec traefik
+    ports:
+      - "127.0.0.1:${TRAEFIK_HTTP_PORT:-8081}:80"
+    volumes:
+      - ./infrastructure/local/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infrastructure/local/traefik/dynamic:/etc/traefik/dynamic-src:ro
+    networks:
+      - clouddeploy_apps
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+networks:
+  clouddeploy_apps:
+    name: clouddeploy-apps
+    driver: bridge
+
 volumes:
   postgres_data:

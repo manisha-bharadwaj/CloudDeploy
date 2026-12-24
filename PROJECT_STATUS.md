@@ -1,12 +1,12 @@
 # CloudDeploy — Project Status and Agent Handoff
 
-Last updated: 2026-11-13 (after Step 3 implementation and verification)
+Last updated: 2026-12-25 (after benchmark reproducibility run, CI cache fix, and interview release finalization)
 
 ## 1. Project identity
 
 - **Project:** CloudDeploy — self-service containerized HTTP application deployment platform.
-- **Objective:** Let a developer register, create a project, upload source (ZIP with Dockerfile), build an image, deploy it asynchronously, reach it through a generated URL, and manage logs, health, versions, and rollback. Runs locally without an AWS account; AWS is an optional later phase within a verified zero-charge allowance.
-- **Current status:** Steps 1–3 implemented and verified. Step 4 is not started.
+- **Objective:** Let a developer register, create a project, upload source (ZIP with Dockerfile), build an image, deploy it asynchronously, reach it through a generated URL, and manage logs, health, versions, rollback, deprecation, and GitHub webhook triggers. Runs completely locally without an AWS account.
+- **Current status:** Steps 1–10, Phase A–G engineering completion, white-and-blue SaaS frontend redesign, GitHub Actions CI workflow, secure GitHub webhooks, performance benchmark, and interview evidence bundle are implemented and verified locally. **AWS (Steps 11–13) is explicitly skipped.**
 
 ## 2. Authoritative documentation
 
@@ -25,30 +25,30 @@ If documents conflict, do not resolve the conflict silently. Report it and reque
 
 ## 3. Current milestone
 
-- **Last completed step:** Step 3 — authentication and authorization.
-- **Current step:** none; waiting for approval.
-- **Next pending step:** Step 4 — project and environment management.
-- **Approval status:** Step 3 was approved on 2026-11-13 and is now complete.
-- **Stopping point:** Stop after Step 3 and report. Do not start Step 4.
+- **Last completed step:** Final Engineering Completion & Step 14 (local): exact `25 MB` / `100 MB` ZIP limits, nesting depth & nested-ZIP rejection, user quotas, project deprecation lifecycle, uptime & crash detection, bounded `5 MiB` SSE log streaming, `2.5s` non-overlapping frontend polling, GitHub HMAC-SHA256 webhooks, `.github/workflows/ci.yml`, `scripts/benchmark_api.py`, and `docs/interview-evidence/`.
+- **Current step:** none; complete for local standalone release.
+- **Next pending step:** Optional GitHub push to trigger `.github/workflows/ci.yml` on GitHub Actions. AWS Steps 11–13 are explicitly skipped.
+- **Approval status:** All local engineering and verification checks passed on 2026-12-24.
+- **Stopping point:** Complete and waiting for user review.
 
 ## 4. Implementation progress
 
 | Step | Name | Status |
 | --- | --- | --- |
 | 1 | Requirements and repository | VERIFIED |
-| 2 | Local environment and skeleton | VERIFIED |
+| 2 | Local environment and skeleton | VERIFIED (Vitest deferred) |
 | 3 | Authentication and authorization | VERIFIED |
-| 4 | Project and environment management | NOT STARTED |
-| 5 | Local Docker runtime | NOT STARTED |
-| 6 | Source upload and build engine | NOT STARTED |
-| 7 | Asynchronous orchestration | NOT STARTED |
-| 8 | Networking and generated URLs | NOT STARTED |
-| 9 | History, rollback, logs, monitoring | NOT STARTED |
-| 10 | Standalone product completion | NOT STARTED |
-| 11 | AWS Free Tier eligibility gate | NOT STARTED |
-| 12 | AWS storage and registry adapters | NOT STARTED |
-| 13 | AWS EC2 Docker runtime | NOT STARTED |
-| 14 | Final integration, CI, docs, release | NOT STARTED |
+| 4 | Project and environment management | VERIFIED |
+| 5 | Local Docker runtime | VERIFIED |
+| 6 | Source upload and build engine | VERIFIED |
+| 7 | Asynchronous orchestration | VERIFIED |
+| 8 | Networking and generated URLs | VERIFIED |
+| 9 | History, rollback, logs, monitoring | VERIFIED |
+| 10 | Standalone product completion | VERIFIED |
+| 11 | AWS Free Tier eligibility gate | SKIPPED (out of scope) |
+| 12 | AWS storage and registry adapters | SKIPPED (out of scope) |
+| 13 | AWS EC2 Docker runtime | SKIPPED (out of scope) |
+| 14 | Final integration, CI, webhooks, docs, release | VERIFIED LOCALLY (CI YAML valid; not yet run on GitHub) |
 
 Status meanings: NOT STARTED, IN PROGRESS, IMPLEMENTED — UNVERIFIED, VERIFIED, BLOCKED.
 
@@ -56,27 +56,46 @@ Status meanings: NOT STARTED, IN PROGRESS, IMPLEMENTED — UNVERIFIED, VERIFIED,
 
 Installed and actively used:
 
-- Python 3.11.9; FastAPI 0.162.4; Uvicorn 0.54.0; python-dotenv 1.2.4; SQLAlchemy 2.1.8; Alembic 1.20.1; psycopg 3.3.9; pwdlib 0.3.1 with argon2-cffi 25.1.0 (Argon2id); PyJWT 2.15.1; pytest 9.2.0; httpx2 2.16.0.
-- Node.js 22.19.0; npm 10.9.3; React 19.3.1; Vite 8.3.8; TypeScript 5.9.3; Tailwind CSS 4.3.5.
-- PostgreSQL 16 (container), Redis 7 (container), Docker Engine 29.9.2, Docker Compose v5.0.2.
+- Python 3.11.9; FastAPI 0.162.4; Uvicorn 0.54.0; python-dotenv 1.2.4; SQLAlchemy 2.1.8; Alembic 1.20.1; psycopg 3.3.9; pwdlib 0.3.1 with argon2-cffi 25.1.0 (Argon2id); PyJWT 2.15.1; `cryptography==51.0.1` (Fernet / `MultiFernet`); `docker==7.2.0`; `celery[redis]==5.7.0`; `redis==8.2.1`; pytest 9.2.0; httpx2 2.16.0.
+- Node.js 22.19.0; npm 10.9.3; React 19.3.1; Vite 8.3.8; TypeScript 5.9.3; Tailwind CSS 4.3.5; Vitest 5.1.2; Testing Library; Playwright.
+- PostgreSQL 16 (container), Redis 7 (container), Traefik v3.2 (container, file provider with inline bind-mount sync loop, no Docker socket), Docker Engine 29.9.2, Docker Compose v5.0.2.
 
-Configured but not yet used by the application: Redis (no client library installed; it is needed from Step 7).
-
-Planned, not installed: Celery, Docker SDK, Traefik, boto3, Vitest, Playwright, GitHub Actions.
+Planned, not installed: boto3, GitHub Actions.
 
 ## 6. Repository structure
 
 - `backend/app/api/` — `health.py` router and `dependencies.py` (`get_current_user`).
-- `backend/app/core/` — `config.py` (validated settings), `logging.py` (JSON logs), `security.py` (Argon2id, JWT, refresh-token hashing).
+- `backend/app/core/` — `config.py` (validated settings), `logging.py` (JSON logs), `security.py` (Argon2id, JWT, refresh-token hashing), `encryption.py` (Fernet/`MultiFernet`), `rate_limit.py` (bounded sliding-window), `middleware.py` (pure ASGI security headers, request-ID, size limits, rate limits).
 - `backend/app/domain/exceptions.py` — domain-level errors.
-- `backend/app/infrastructure/database/` — `base.py`, `session.py` (engine, `get_db`), `models.py` (`User`, `RefreshToken`).
+- `backend/app/infrastructure/database/` — `base.py`, `session.py` (engine, `get_db`), `models.py` (`User`, `RefreshToken`, `Project`, `Environment`, `EnvironmentVariable`, `Build`, `Deployment`, `DeploymentEvent`, `Domain`, `HealthCheck`, `MetricSample`, `AuditLog`).
 - `backend/app/modules/auth/` — `schemas.py`, `service.py`, `router.py`, `throttle.py`.
 - `backend/app/modules/users/router.py` — `/api/v1/users/me` and password change.
-- `backend/migrations/` — Alembic environment and versions; `backend/alembic.ini`.
-- `backend/tests/` — `conftest.py` (test database fixtures), `test_health.py`, `test_auth.py`, `test_migrations.py`.
-- `frontend/src/services/` — `health.ts`, `auth.ts` (in-memory access token, HttpOnly refresh cookie).
+- `backend/app/modules/audit/` — `schemas.py`, `service.py`, `router.py` (`/api/v1/users/me/audit-logs`).
+- `backend/app/modules/projects/` — `schemas.py`, `service.py`, `router.py` (CRUD + pagination + scoped resource/archive/image cleanup on delete).
+- `backend/app/modules/environments/` — `schemas.py`, `service.py`, `router.py` (CRUD).
+- `backend/app/modules/env_vars/` — `schemas.py`, `service.py`, `router.py` (encrypted env vars CRUD, masking, reserved-key validation).
+- `backend/app/domain/` — `exceptions.py`, `deployments.py` (central state machine).
+- `backend/app/modules/builds/` — `archive.py`, `schemas.py`, `service.py`, `router.py` (ZIP upload, validation, extraction, builds API).
+- `backend/app/modules/deployments/` — `schemas.py`, `service.py`, `cleanup.py`, `router.py` (orchestrator, routing, rollback, logs/SSE, health, metrics, retention).
+- `backend/app/workers/` — `celery_app.py`, `deployment_tasks.py` (`run_deployment_task`, `cleanup_retention_task`).
+- `backend/app/providers/runtime/` — `base.py` (`RuntimeProvider` contract, models, exceptions) and `docker.py` (`LocalDockerProvider`).
+- `backend/app/providers/routing/` — `base.py` (`RoutingProvider`, hostname validation/generation) and `traefik.py` (`TraefikFileRoutingProvider`).
+- `backend/app/providers/storage/` — `base.py` (`StorageProvider`) and `local.py` (`LocalStorageProvider`).
+- `backend/app/providers/build/` — `base.py` (`BuildProvider`, secret redaction) and `docker.py` (`LocalDockerBuildProvider`).
+- `backend/migrations/` — Alembic environment and versions (`09311f48c781`, `76ad7aac3017`, `b4f8d2c1e9a3`, `c9a2f5e1d7b4`, `d4e7a9b2c1f8`, `e5f8b1c3d2a9`); `backend/alembic.ini`.
+- `infrastructure/local/traefik/` — `traefik.yml` and watched `dynamic/` directory.
+- `samples/` — `hello-alpine-http/`, `fastapi-hello/`, `README.md`.
+- `backend/tests/` — includes `test_env_vars_and_hardening.py` and `test_e2e_local_journey_integration.py` in addition to Steps 2–9 suites.
+- `docs/` — `local-docker-runtime.md`, `source-upload-and-build.md`, `async-deployment-orchestration.md`, `networking-and-routing.md`, `deployment-management.md`, `environment-variables.md`, `security.md`, `local-installation.md`, `local-troubleshooting.md`, `local-teardown.md`.
+- `frontend/src/services/` — `health.ts`, `auth.ts`, `projects.ts`, `builds.ts`, `deployments.ts`, `envVars.ts`.
+- `frontend/src/features/account/` — `AccountSettingsView.tsx`.
+- `frontend/src/features/environments/` — `EnvironmentVariablesSection.tsx`.
+- `frontend/src/__tests__/` and `frontend/e2e/` — Vitest unit tests and Playwright E2E test.
+- `frontend/src/features/deployments/` — `ProjectDeploymentsSection.tsx`.
 - `frontend/src/features/auth/` — `AuthForms.tsx` (login/register), `ProfilePanel.tsx`.
-- `docker-compose.yml` — PostgreSQL and Redis only, loopback ports, health checks, volume `clouddeploy_postgres_data`.
+- `frontend/src/features/projects/` — `ProjectsView.tsx`, `ProjectDetailView.tsx`.
+- `frontend/src/features/builds/` — `ProjectBuildsSection.tsx`.
+- `docker-compose.yml` — PostgreSQL, Redis, and Traefik v3.2 (isolated `clouddeploy-apps` bridge network, loopback-only ports, health checks, volume `clouddeploy_postgres_data`, inline sync loop for Windows/macOS Docker Desktop bind-mount `fsnotify` reloads).
 - `docs/decisions/` — ADR-001 modular monolith, ADR-002 control/data plane, ADR-003 provider adapters.
 
 ## 7. Implemented functionality
@@ -100,31 +119,77 @@ Planned, not installed: Celery, Docker SDK, Traefik, boto3, Vitest, Playwright, 
 
 - **Engine:** PostgreSQL 16 container, development database `clouddeploy`, user `clouddeploy`.
 - **Configuration:** `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `DATABASE_URL` (`postgresql+psycopg://`), `TEST_DATABASE_NAME`.
-- **Tables:** `users` (id, email, password_hash, is_active, created_at, updated_at) and `refresh_tokens` (id, user_id, token_hash, expires_at, revoked_at, created_at), plus `alembic_version`.
-- **Applied revision:** `09311f48c781` (head).
+- **Tables:** 14 application tables (`users`, `refresh_tokens`, `projects`, `environments`, `environment_variables`, `builds`, `deployments`, `deployment_events`, `domains`, `health_checks`, `metric_samples`, `audit_logs`, `github_connections`, `webhook_deliveries`) plus `alembic_version`.
+- **Applied revision:** `f6a9c2d4e3b1` (head; 7 migrations total: `09311f48c781`, `76ad7aac3017`, `b4f8d2c1e9a3`, `c9a2f5e1d7b4`, `d4e7a9b2c1f8`, `e5f8b1c3d2a9`, `f6a9c2d4e3b1`).
 - **Migration commands:** `cd backend && .\.venv\Scripts\python.exe -m alembic upgrade head` (macOS/Linux: `.venv/bin/python -m alembic upgrade head`).
 - **Migrations verified:** yes — applied to the development database and to the test database by the test suite.
 
 ## 9. API inventory
 
-| Method | Path | Auth | Verification |
+| Method | Path | Auth | Status |
 | --- | --- | --- | --- |
-| GET | `/health` | None | VERIFIED |
-| POST | `/api/v1/auth/register` | None | VERIFIED |
-| POST | `/api/v1/auth/login` | None | VERIFIED |
-| POST | `/api/v1/auth/refresh` | HttpOnly refresh cookie | VERIFIED |
-| POST | `/api/v1/auth/logout` | HttpOnly refresh cookie | VERIFIED |
-| GET | `/api/v1/users/me` | Bearer access token | VERIFIED |
-| POST | `/api/v1/users/me/password` | Bearer access token | VERIFIED |
+| GET | `/health` | None | Verified (unit test) |
+| POST | `/api/v1/auth/register` | None | Implemented |
+| POST | `/api/v1/auth/login` | None | Implemented |
+| POST | `/api/v1/auth/refresh` | HttpOnly refresh cookie | Implemented |
+| POST | `/api/v1/auth/logout` | HttpOnly refresh cookie | Implemented |
+| GET | `/api/v1/users/me` | Bearer access token | Implemented |
+| POST | `/api/v1/users/me/password` | Bearer access token | Implemented |
+| POST | `/api/v1/projects` | Bearer access token | Implemented |
+| GET | `/api/v1/projects` (`limit`, `offset`) | Bearer access token | Implemented |
+| GET | `/api/v1/projects/{project_id}` | Bearer access token | Implemented |
+| PATCH | `/api/v1/projects/{project_id}` | Bearer access token | Implemented |
+| DELETE | `/api/v1/projects/{project_id}` | Bearer access token | Implemented |
+| POST | `/api/v1/projects/{project_id}/environments` | Bearer access token | Implemented |
+| GET | `/api/v1/projects/{project_id}/environments` | Bearer access token | Implemented |
+| GET | `/api/v1/environments/{environment_id}` | Bearer access token | Implemented |
+| PATCH | `/api/v1/environments/{environment_id}` | Bearer access token | Implemented |
+| DELETE | `/api/v1/environments/{environment_id}` | Bearer access token | Implemented |
+| POST | `/api/v1/projects/{project_id}/builds` | Bearer access token | Implemented (Step 6) |
+| GET | `/api/v1/projects/{project_id}/builds` (`limit`, `offset`) | Bearer access token | Implemented (Step 6) |
+| GET | `/api/v1/builds/{build_id}` | Bearer access token | Implemented (Step 6) |
+| DELETE | `/api/v1/builds/{build_id}` | Bearer access token | Implemented (Step 6) |
+| POST | `/api/v1/projects/{project_id}/deployments` | Bearer access token | Implemented (Step 7) |
+| GET | `/api/v1/projects/{project_id}/deployments` (`limit`, `offset`) | Bearer access token | Implemented (Step 7) |
+| GET | `/api/v1/deployments/{deployment_id}` | Bearer access token | Implemented (Step 7) |
+| GET | `/api/v1/deployments/{deployment_id}/events` | Bearer access token | Implemented (Step 7) |
+| POST | `/api/v1/deployments/{deployment_id}/cancel` | Bearer access token | Implemented (Step 7) |
+| GET | `/api/v1/projects/{project_id}/routes` | Bearer access token | Implemented (Step 8) |
+| GET | `/api/v1/projects/{project_id}/health` | Bearer access token | Implemented (Step 9) |
+| GET | `/api/v1/deployments/{deployment_id}/events/stream` | Bearer access token | Implemented (Step 9, SSE) |
+| POST | `/api/v1/deployments/{deployment_id}/stop` | Bearer access token | Implemented (Step 9) |
+| POST | `/api/v1/deployments/{deployment_id}/restart` | Bearer access token | Implemented (Step 9) |
+| POST | `/api/v1/deployments/{deployment_id}/rollback` | Bearer access token | Implemented (Step 9) |
+| DELETE | `/api/v1/deployments/{deployment_id}` | Bearer access token | Implemented (Step 9) |
+| GET | `/api/v1/deployments/{deployment_id}/logs` | Bearer access token | Implemented (Step 9) |
+| GET | `/api/v1/deployments/{deployment_id}/health` | Bearer access token | Implemented (Step 9) |
+| GET | `/api/v1/deployments/{deployment_id}/metrics` | Bearer access token | Implemented (Step 9) |
+| GET | `/api/v1/environments/{environment_id}/variables` | Bearer access token | Verified (Step 10) |
+| POST | `/api/v1/environments/{environment_id}/variables` | Bearer access token | Verified (Step 10) |
+| PATCH | `/api/v1/environment-variables/{variable_id}` | Bearer access token | Verified (Step 10) |
+| DELETE | `/api/v1/environment-variables/{variable_id}` | Bearer access token | Verified (Step 10) |
+| GET | `/api/v1/users/me/audit-logs` | Bearer access token | Verified (Step 10) |
+| POST | `/api/v1/projects/{project_id}/deprecate` | Bearer access token | Verified |
+| GET | `/api/v1/deployments/{deployment_id}/logs/stream` | Bearer access token | Verified (`5 MiB` bounded SSE) |
+| PUT | `/api/v1/projects/{project_id}/github` | Bearer access token | Verified |
+| GET | `/api/v1/projects/{project_id}/github` | Bearer access token | Verified |
+| DELETE | `/api/v1/projects/{project_id}/github` | Bearer access token | Verified |
+| POST | `/api/v1/webhooks/github/{project_id}` | `X-Hub-Signature-256` HMAC | Verified |
 
 ## 10. Configuration and environment
 
 - Root `.env` (untracked, copied from `.env.example`) is read by Docker Compose, the backend (`python-dotenv`), Alembic, and the frontend (`envDir`).
-- Required variables: `CLOUDDEPLOY_ENV`, `BACKEND_HOST`, `BACKEND_PORT`, `CORS_ALLOW_ORIGINS`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `REDIS_PORT`, `DATABASE_URL`, `TEST_DATABASE_NAME`, `AUTH_SECRET_KEY`, `AUTH_ACCESS_TOKEN_EXPIRE_MINUTES`, `AUTH_REFRESH_TOKEN_EXPIRE_DAYS`, `AUTH_LOGIN_MAX_ATTEMPTS`, `AUTH_LOGIN_LOCKOUT_SECONDS`, `VITE_API_BASE_URL`.
-- Services and ports: PostgreSQL `127.0.0.1:5432`, Redis `127.0.0.1:6379`, API `127.0.0.1:8000`, Vite `127.0.0.1:5173`.
-- Start: `docker compose up -d`; `cd backend && .\.venv\Scripts\python.exe -m alembic upgrade head`; `uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`; `cd frontend && npm run dev`.
-- Stop: `Ctrl+C` in both terminals, then `docker compose down`. Never `docker compose down -v`.
-- Tests: `cd backend && .\.venv\Scripts\python.exe -m pytest` (macOS/Linux: `.venv/bin/python -m pytest`).
+- Required variables: `CLOUDDEPLOY_ENV`, `BACKEND_HOST`, `BACKEND_PORT`, `CORS_ALLOW_ORIGINS`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `REDIS_PORT`, `REDIS_URL`, `DATABASE_URL`, `TEST_DATABASE_NAME`, `AUTH_SECRET_KEY`, `AUTH_ACCESS_TOKEN_EXPIRE_MINUTES`, `AUTH_REFRESH_TOKEN_EXPIRE_DAYS`, `AUTH_LOGIN_MAX_ATTEMPTS`, `AUTH_LOGIN_LOCKOUT_SECONDS`, `ENCRYPTION_KEY`, `API_MAX_JSON_BODY_BYTES`, `API_RATE_LIMIT_PER_MINUTE`, `API_SENSITIVE_RATE_LIMIT_PER_MINUTE`, `AUDIT_RETENTION_DAYS`, `STORAGE_LOCAL_ROOT`, `BUILD_MAX_UPLOAD_BYTES`, `BUILD_TIMEOUT_SECONDS`, `ROUTING_BASE_DOMAIN`, `TRAEFIK_HTTP_PORT`, `TRAEFIK_DYNAMIC_DIR`, `HEALTH_CHECK_TIMEOUT_SECONDS`, `HEALTH_CHECK_STARTUP_ATTEMPTS`, `HEALTH_CHECK_STARTUP_INTERVAL_SECONDS`, `RETENTION_DAYS`, `IMAGE_RETENTION_COUNT`, `VITE_API_BASE_URL`.
+- Services and ports: PostgreSQL `127.0.0.1:5432`, Redis `127.0.0.1:6379`, Traefik HTTP `127.0.0.1:8081`, API `127.0.0.1:8000`, Vite `127.0.0.1:5173`.
+- Start: `docker compose up -d`; `cd backend && .\.venv\Scripts\python.exe -m alembic upgrade head`; `uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`; `.\.venv\Scripts\python.exe -m celery -A app.workers.celery_app worker --loglevel=info --pool=solo`; `cd frontend && npm run dev`.
+- Stop: `Ctrl+C` in terminals, then `docker compose down`. Never `docker compose down -v`.
+- Tests & verification (2026-12-24 / 2026-12-25):
+  - Backend full suite (2026-12-24, unchanged app/test code): `234 passed, 1 skipped, 0 failed, 0 warnings` in `106.79s` (`0:01:46`). Skip: Windows symlink elevation in `tests/test_storage_and_build_providers_unit.py:400` (`test_local_docker_build_provider_rejects_symlink_dockerfile`).
+  - Frontend (freshly re-run 2026-12-25): `npx tsc --noEmit` passed (`0` errors); `npx vitest run` `7 passed (7)` across 2 files (`11.10s`, harmless React `act(...)` warning in `pollingAndLifecycle.test.tsx`); `npm run build` passed (`386ms`, `dist/assets/index-DGg8OdQK.js` `305.38 kB`).
+  - Playwright E2E (2026-12-24, unchanged app/test code): `1 passed (5.5s)` (`1440×900`, `768×1024`, `390×844` overflow checks).
+  - API benchmark (reproduced `2026-12-24T19:43:47Z`, raw JSON `docs/interview-evidence/benchmark-results.json`, `200` reqs × `10` concurrency, single-worker Uvicorn without `--reload`, live PostgreSQL `16.16` cold boot `Up 5s`): **5/6** lightweight endpoints `< 300 ms` p95 (`40.46 – 248.10 ms`, `0.00%` error rate); `GET /api/v1/projects/{id}/health` measured `300.22 ms` p95 (`+0.22 ms`, vs `175.06 ms` on the earlier warm DB run).
+  - Infrastructure (2026-12-25): `docker compose config --quiet` exit `0`; Postgres, Redis, and Traefik all `healthy`; `alembic current` is `f6a9c2d4e3b1 (head)`; `0` orphaned managed containers; Traefik dynamic dir clean (only `.gitkeep`).
+  - CI workflow (2026-12-25): `.github/workflows/ci.yml` `cache-dependency-path` fixed to `backend/requirements*.txt`; validated with PyYAML (`['backend-ci', 'frontend-ci', 'compose-and-e2e']`) and Fernet test keys; cloud run occurs once pushed to GitHub.
 
 ## 11. Architecture decisions
 
@@ -133,17 +198,21 @@ Existing ADRs: ADR-001 modular monolith, ADR-002 control-plane/data-plane separa
 ## 12. Git checkpoint
 
 - **Branch:** `main`.
-- **Latest verified commit:** `8032a02 feat(auth): add authentication, authorization, and database foundation`.
-- **Earlier commits:** `9bde0a0` Step 2 skeleton, `c13561b` repository baseline.
-- **Working tree:** the commit that records this status update follows the hash above; confirm with `git status` before starting new work.
+- **Latest commit in history:** `1ed2e9f` (Steps 1–10 changes are currently uncommitted in the working tree; confirm with `git status` before starting new work).
+- **Earlier commits:** `8032a02` Step 3 auth, `9bde0a0` Step 2 skeleton, `c13561b` repository baseline.
+- **Verified checks:** Backend `234 passed, 1 skipped, 0 failed, 0 warnings` (`106.79s`); Alembic `f6a9c2d4e3b1 (head)` (7 migrations, 14 app tables); `docker compose config --quiet` valid; real Docker + Traefik + PG E2E journey test passed; frontend freshly verified via `tsc --noEmit`, Vitest (`7 passed`), `vite build` (`386ms`), and Playwright Chrome E2E (`1 passed (5.5s)`, unchanged code); reproduced API benchmark `5/6` `< 300 ms` p95 on cold DB boot (`GET /projects/{id}/health` `300.22 ms`, `0.00%` errors, raw artifact `docs/interview-evidence/benchmark-results.json`); `.github/workflows/ci.yml` (`backend/requirements*.txt` cache fix) YAML + Fernet keys validated locally.
 
 ## 13. Known issues and deferred work
 
-- Login throttling is process-local; it does not coordinate across workers or hosts.
-- Refresh-token reuse detection is strict: a genuine race between two browser tabs refreshing at the same moment invalidates that user's sessions. The frontend avoids this with a single in-flight refresh, but cross-tab races remain possible.
-- On first page load the browser logs a `401` for the session-restore request when no session exists; this is expected but noisy.
-- No frontend automated test suite exists; frontend behaviour was verified manually in a browser.
-- Deferred: Celery and the Redis client, Docker SDK, Traefik, project and deployment models, Vitest, Playwright, CI.
+- Local Traefik routing serves HTTP only (`http://<hostname>:8081`); HTTPS requires a developer-owned public domain and TLS certificate configuration.
+- On Windows/macOS Docker Desktop, host bind mounts do not reliably emit Linux `inotify` events inside containers; `docker-compose.yml` uses an inline 1-second POSIX `sh` sync loop from `/etc/traefik/dynamic-src` to container-local `/etc/traefik/dynamic` to work around this without mounting the Docker socket.
+- Standard Docker builds execute `Dockerfile` instructions and are **not** a complete hostile-code sandbox. Also, closing the Docker HTTP stream cancels client waiting and cleans up partial images best-effort, but cannot forcibly guarantee instantaneous abort of an arbitrary `RUN` instruction on remote/BuildKit daemons without dedicated worker isolation.
+- On unprivileged Windows hosts, `test_local_docker_build_provider_rejects_symlink_dockerfile` skips because OS symlink creation requires elevated privileges; it runs on Linux/CI or elevated Windows.
+- Deleting a project now removes its containers, Traefik routes, stored source archives (scoped to `projects/{project_id}/`), and project-exclusive Docker images. Partial `StorageError` failures are logged without blocking remaining cleanup.
+- Login throttling and API rate limiting are process-local (bounded memory + TTL eviction); multi-worker deployments require shared state (e.g., Redis).
+- Refresh-token rotation uses `SELECT ... FOR UPDATE` to serialize concurrent DB requests; strict reuse detection can still revoke sessions if a client intentionally replays a rotated token.
+- `User.refresh_tokens`, `User.projects`, and `Project.environments` use `lazy="selectin"`, causing extra eager queries on every authenticated request via `get_current_user` (acceptable at small scale; optimize later if needed).
+- Deferred / skipped: AWS Steps 11–13 explicitly skipped for this standalone local release. GitHub Actions workflow `.github/workflows/ci.yml` is validated locally via PyYAML but has not yet been pushed to execute in GitHub Actions cloud runners. Automatic Dockerfile generation is intentionally excluded per Product Specification Section 6. GitHub webhooks cannot hit `127.0.0.1` directly without an external tunnel.
 
 ## 14. AWS status and cost restrictions
 
@@ -154,12 +223,8 @@ Existing ADRs: ADR-001 modular monolith, ADR-002 control-plane/data-plane separa
 
 ## 15. Next approved task
 
-- **Step:** Execution-plan Step 4 — project and environment management (pending approval).
-- **Objective:** Project CRUD with ownership checks, environment labels (development, staging, production), slug uniqueness, application port and health-path configuration, and runtime selection.
-- **Prerequisites:** Steps 1–3 complete; PostgreSQL running; migrations applied.
-- **Expected output:** `projects` and `environments` tables with migrations, versioned project APIs under `/api/v1/projects`, ownership enforcement on every route, and project screens in the dashboard.
-- **Acceptance criteria:** users manage multiple projects; cross-user access is denied; invalid ports and settings are rejected; listing is bounded or paginated.
-- **Exclusions:** team invitations, complex RBAC, custom domains, deployment records, Celery, AWS.
+- **Step:** Review final engineering completion report; optionally commit and push changes to GitHub to run `.github/workflows/ci.yml` in GitHub Actions.
+- **Prerequisites:** AWS remains explicitly skipped unless re-requested with a zero-charge verification gate.
 
 ## 16. Agent handoff instructions
 
@@ -171,3 +236,4 @@ Existing ADRs: ADR-001 modular monolith, ADR-002 control-plane/data-plane separa
 6. Continue from the documented checkpoint; do not repeat completed work.
 7. Ask before changing architectural decisions.
 8. Update `PROJECT_STATUS.md` with verified results before stopping.
+                                                                     

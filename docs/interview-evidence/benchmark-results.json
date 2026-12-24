@@ -1,0 +1,97 @@
+{
+  "timestamp_utc": "2026-12-24T19:43:47Z",
+  "environment": {
+    "os": "Windows-10-10.0.26200-SP0",
+    "python": "3.11.9",
+    "cpu_count": 18,
+    "base_url": "http://127.0.0.1:8010",
+    "requests_per_endpoint": 200,
+    "concurrency": 10
+  },
+  "results": [
+    {
+      "name": "Health check",
+      "path": "/health",
+      "requests": 200,
+      "concurrency": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "rps": 343.3,
+      "mean_ms": 28.03,
+      "p50_ms": 27.13,
+      "p95_ms": 40.46,
+      "p99_ms": 44.88,
+      "meets_300ms_p95": true
+    },
+    {
+      "name": "Current user profile",
+      "path": "/api/v1/users/me",
+      "requests": 200,
+      "concurrency": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "rps": 69.3,
+      "mean_ms": 142.47,
+      "p50_ms": 135.02,
+      "p95_ms": 216.62,
+      "p99_ms": 302.65,
+      "meets_300ms_p95": true
+    },
+    {
+      "name": "List projects",
+      "path": "/api/v1/projects",
+      "requests": 200,
+      "concurrency": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "rps": 59.3,
+      "mean_ms": 166.49,
+      "p50_ms": 165.77,
+      "p95_ms": 212.15,
+      "p99_ms": 235.3,
+      "meets_300ms_p95": true
+    },
+    {
+      "name": "Get project detail",
+      "path": "/api/v1/projects/d9746a81-8ec2-40af-a652-3ebbec351a8e",
+      "requests": 200,
+      "concurrency": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "rps": 59.2,
+      "mean_ms": 166.7,
+      "p50_ms": 158.13,
+      "p95_ms": 248.1,
+      "p99_ms": 368.63,
+      "meets_300ms_p95": true
+    },
+    {
+      "name": "List deployments",
+      "path": "/api/v1/projects/d9746a81-8ec2-40af-a652-3ebbec351a8e/deployments",
+      "requests": 200,
+      "concurrency": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "rps": 55.3,
+      "mean_ms": 178.31,
+      "p50_ms": 175.81,
+      "p95_ms": 234.91,
+      "p99_ms": 246.99,
+      "meets_300ms_p95": true
+    },
+    {
+      "name": "Project health summary",
+      "path": "/api/v1/projects/d9746a81-8ec2-40af-a652-3ebbec351a8e/health",
+      "requests": 200,
+      "concurrency": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "rps": 47.0,
+      "mean_ms": 208.89,
+      "p50_ms": 196.45,
+      "p95_ms": 300.22,
+      "p99_ms": 414.03,
+      "meets_300ms_p95": false
+    }
+  ]
+}

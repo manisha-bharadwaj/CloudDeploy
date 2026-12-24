@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,15 +14,49 @@ from app.domain.exceptions import (
     DuplicateProjectSlugError,
     InvalidProjectSlugError,
     ProjectNotFoundError,
+    QuotaExceededError,
 )
 from app.infrastructure.database.models import Project
 from app.modules.projects.schemas import ProjectCreate, ProjectUpdate, slugify
 
 
+DEFAULT_PROJECT_LIST_LIMIT = 50
+MAX_PROJECT_LIST_LIMIT = 100
+
+
+def _raise_project_conflict(error: IntegrityError) -> None:
+    """Translate a project IntegrityError into the matching domain conflict."""
+    detail = str(getattr(error, "orig", error)).lower()
+    if "uq_projects_owner_name" in detail or "owner_id, name" in detail:
+        raise DuplicateProjectNameError(
+            "You already have a project with that name"
+        ) from error
+    if "ix_projects_slug" in detail or "projects_slug" in detail or "slug" in detail:
+        raise DuplicateProjectSlugError("That slug is already in use") from error
+    raise error
+
+
 def create_project(
-    db: Session, owner_id: UUID, payload: ProjectCreate
+    db: Session,
+    owner_id: UUID,
+    payload: ProjectCreate,
+    *,
+    max_projects_per_user: int | None = None,
 ) -> Project:
     """Create a project owned by the given user."""
+    if max_projects_per_user is not None:
+        active_count = db.scalar(
+            select(func.count(Project.id)).where(
+                Project.owner_id == owner_id,
+                Project.status == "active",
+            )
+        ) or 0
+        if active_count >= max_projects_per_user:
+            raise QuotaExceededError(
+                f"Active project quota reached (limit: {max_projects_per_user}). "
+                "Deprecate or delete an existing project first."
+            )
+
     slug = payload.slug or slugify(payload.name)
     if not slug:
         raise InvalidProjectSlugError(
@@ -50,20 +85,28 @@ def create_project(
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise DuplicateProjectSlugError(
-            "A project with the same slug or name already exists"
-        ) from error
+        _raise_project_conflict(error)
     db.refresh(project)
     return project
 
 
-def list_projects(db: Session, owner_id: UUID) -> list[Project]:
-    """List the projects owned by the given user."""
+def list_projects(
+    db: Session,
+    owner_id: UUID,
+    *,
+    limit: int = DEFAULT_PROJECT_LIST_LIMIT,
+    offset: int = 0,
+) -> list[Project]:
+    """List a bounded page of projects owned by the given user."""
+    bounded_limit = max(1, min(limit, MAX_PROJECT_LIST_LIMIT))
+    bounded_offset = max(0, offset)
     return list(
         db.scalars(
             select(Project)
             .where(Project.owner_id == owner_id)
-            .order_by(Project.created_at)
+            .order_by(Project.created_at, Project.id)
+            .limit(bounded_limit)
+            .offset(bounded_offset)
         ).all()
     )
 
@@ -97,6 +140,8 @@ def update_project(
             )
 
     for field, value in changes.items():
+        if field != "description" and value is None:
+            continue
         setattr(project, field, value)
 
     db.add(project)
@@ -104,9 +149,19 @@ def update_project(
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise DuplicateProjectSlugError(
-            "A project with the same slug or name already exists"
-        ) from error
+        _raise_project_conflict(error)
+    db.refresh(project)
+    return project
+
+
+def deprecate_project(db: Session, project: Project) -> Project:
+    """Mark a project deprecated while preserving all historical metadata."""
+    if project.status == "deprecated":
+        return project
+    project.status = "deprecated"
+    project.deprecated_at = datetime.now(timezone.utc)
+    db.add(project)
+    db.commit()
     db.refresh(project)
     return project
 

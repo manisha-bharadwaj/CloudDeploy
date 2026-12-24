@@ -23,11 +23,22 @@ REPO_ROOT = BACKEND_ROOT.parent
 
 load_dotenv(REPO_ROOT / ".env", override=False)
 
-# A test-only signing secret. The value is set before the application modules
-# are imported so that configuration validation succeeds.
+# Test-only signing and encryption keys. Set before app modules are imported
+# so startup configuration validation succeeds.
 os.environ.setdefault("AUTH_SECRET_KEY", "test-only-auth-secret-key-0123456789abcdef")
+os.environ.setdefault("ENCRYPTION_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
 
 TEST_DATABASE_NAME = os.environ.get("TEST_DATABASE_NAME", "clouddeploy_test")
+DEV_DATABASE_NAME = os.environ.get("POSTGRES_DB", "clouddeploy")
+POSTGRES_CONNECT_TIMEOUT = int(os.environ.get("PGCONNECT_TIMEOUT", "5"))
+
+
+def _assert_isolated_test_database() -> None:
+    if TEST_DATABASE_NAME == DEV_DATABASE_NAME:
+        raise RuntimeError(
+            "TEST_DATABASE_NAME must differ from POSTGRES_DB so tests cannot "
+            "modify development data."
+        )
 
 
 def _admin_url() -> str:
@@ -49,7 +60,10 @@ def _test_url() -> str:
 def _ensure_test_database() -> None:
     import psycopg
 
-    with psycopg.connect(_admin_url(), autocommit=True) as connection:
+    _assert_isolated_test_database()
+    with psycopg.connect(
+        _admin_url(), autocommit=True, connect_timeout=POSTGRES_CONNECT_TIMEOUT
+    ) as connection:
         exists = connection.execute(
             "SELECT 1 FROM pg_database WHERE datname = %s", (TEST_DATABASE_NAME,)
         ).fetchone()
@@ -60,6 +74,7 @@ def _ensure_test_database() -> None:
 @pytest.fixture(scope="session")
 def test_database_url() -> str:
     """Return the test database URL, skipping the test when PostgreSQL is absent."""
+    _assert_isolated_test_database()
     try:
         _ensure_test_database()
     except Exception as error:  # pragma: no cover - environment dependent
@@ -79,21 +94,25 @@ def migrated_database(test_database_url: str) -> str:
 @pytest.fixture(scope="session")
 def engine(migrated_database: str) -> Engine:
     """Engine bound to the migrated test database."""
-    return create_engine(migrated_database, pool_pre_ping=True)
+    return create_engine(
+        migrated_database,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": POSTGRES_CONNECT_TIMEOUT},
+    )
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def clean_tables(engine: Engine):
-    """Remove rows created by a test so tests stay independent."""
+    """Remove rows created by a test so DB-backed tests stay independent."""
     with engine.begin() as connection:
         connection.execute(
-            text("TRUNCATE users, refresh_tokens RESTART IDENTITY CASCADE")
+            text("TRUNCATE users, refresh_tokens, audit_logs RESTART IDENTITY CASCADE")
         )
     yield
 
 
 @pytest.fixture
-def db_session(engine: Engine):
+def db_session(engine: Engine, clean_tables):
     """Session bound to the test database."""
     from sqlalchemy.orm import sessionmaker
 
@@ -123,14 +142,16 @@ def register_user(client):
 
 
 @pytest.fixture
-def client(engine: Engine):
+def client(engine: Engine, clean_tables):
     """FastAPI test client wired to the test database."""
     from fastapi.testclient import TestClient
     from sqlalchemy.orm import sessionmaker
 
+    from app.core.rate_limit import get_api_rate_limiter
     from app.infrastructure.database.session import get_db
     from app.main import app
 
+    get_api_rate_limiter().reset()
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
     def override_get_db():
@@ -144,3 +165,4 @@ def client(engine: Engine):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    get_api_rate_limiter().reset()

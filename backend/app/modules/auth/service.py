@@ -24,6 +24,8 @@ from app.domain.exceptions import (
 )
 from app.infrastructure.database.models import RefreshToken, User
 
+_DUMMY_PASSWORD_HASH = hash_password("not-a-real-password-timing-guard")
+
 
 def register_user(db: Session, email: str, password: str) -> User:
     """Create a user with an Argon2id password hash."""
@@ -42,9 +44,9 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
     """Return the matching active user or raise AuthenticationError."""
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
-        # Hash anyway so that missing accounts and wrong passwords take a
-        # comparable amount of time.
-        verify_password(password, hash_password("not-a-real-password"))
+        # Verify against a precomputed dummy hash so missing accounts and wrong
+        # passwords run a single Argon2id verification.
+        verify_password(password, _DUMMY_PASSWORD_HASH)
         raise AuthenticationError("Incorrect email or password")
     if not user.is_active:
         raise AuthenticationError("Incorrect email or password")
@@ -59,7 +61,7 @@ def change_password(db: Session, user: User, current_password: str, new_password
         raise AuthenticationError("Current password is incorrect")
     user.password_hash = hash_password(new_password)
     db.add(user)
-    revoke_all_refresh_tokens(db, user.id)
+    revoke_all_refresh_tokens(db, user.id, commit=False)
     db.commit()
 
 
@@ -89,7 +91,11 @@ def rotate_refresh_token(
     refresh token of that user is revoked.
     """
     token_hash = hash_refresh_token(presented_token)
-    stored = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
+    stored = db.scalar(
+        select(RefreshToken)
+        .where(RefreshToken.token_hash == token_hash)
+        .with_for_update()
+    )
 
     if stored is None:
         raise AuthenticationError("Refresh token is invalid")
@@ -130,7 +136,11 @@ def rotate_refresh_token(
 def revoke_refresh_token(db: Session, presented_token: str) -> None:
     """Revoke a single refresh token. Safe to call repeatedly."""
     token_hash = hash_refresh_token(presented_token)
-    stored = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
+    stored = db.scalar(
+        select(RefreshToken)
+        .where(RefreshToken.token_hash == token_hash)
+        .with_for_update()
+    )
     if stored is None or stored.revoked_at is not None:
         return
     stored.revoked_at = datetime.now(timezone.utc)
@@ -138,11 +148,12 @@ def revoke_refresh_token(db: Session, presented_token: str) -> None:
     db.commit()
 
 
-def revoke_all_refresh_tokens(db: Session, user_id: UUID) -> None:
+def revoke_all_refresh_tokens(db: Session, user_id: UUID, *, commit: bool = True) -> None:
     """Revoke every active refresh token belonging to a user."""
     db.execute(
         update(RefreshToken)
         .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
         .values(revoked_at=datetime.now(timezone.utc))
     )
-    db.commit()
+    if commit:
+        db.commit()

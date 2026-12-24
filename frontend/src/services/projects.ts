@@ -9,6 +9,8 @@ export type Project = {
   application_port: number;
   health_check_path: string;
   runtime_provider: string;
+  status: "active" | "deprecated";
+  deprecated_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -72,6 +74,12 @@ export async function updateProject(
   return requestJson<Project>(`/api/v1/projects/${projectId}`, {
     method: "PATCH",
     body: JSON.stringify(input),
+  });
+}
+
+export async function deprecateProject(projectId: string): Promise<Project> {
+  return requestJson<Project>(`/api/v1/projects/${projectId}/deprecate`, {
+    method: "POST",
   });
 }
 
