@@ -22,7 +22,9 @@ test("CloudDeploy redesigned SaaS UI journey & responsive checks", async ({
   await page.locator("#register-password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Projects", exact: true }),
+  ).toBeVisible({
     timeout: 15_000,
   });
   await expect(page.getByText("Total projects")).toBeVisible();
@@ -60,15 +62,19 @@ test("CloudDeploy redesigned SaaS UI journey & responsive checks", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   const row = page.locator("tr", { hasText: projectName });
   await row.getByRole("button", { name: "Open" }).click();
-  await expect(page.getByRole("heading", { name: projectName })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: projectName, exact: true }),
+  ).toBeVisible({
     timeout: 15_000,
   });
   await expect(page.getByText("Deployment history")).toBeVisible();
 
-  await page.getByRole("button", { name: "Builds" }).click();
+  await page.getByRole("button", { name: "Builds", exact: true }).click();
   await expect(page.getByText("Upload source archive")).toBeVisible();
 
-  await page.getByRole("button", { name: "Environments & Variables" }).click();
+  await page
+    .getByRole("button", { name: "Environments & Variables", exact: true })
+    .click();
   await page.locator("#environment-name").selectOption("production");
   await page.getByRole("button", { name: "Add environment" }).click();
   await expect(
@@ -103,10 +109,13 @@ test("CloudDeploy redesigned SaaS UI journey & responsive checks", async ({
   await page.getByRole("button", { name: "User menu" }).click();
   await page.getByRole("menuitem", { name: "Account settings" }).click();
   await expect(
-    page.getByRole("heading", { name: "Account settings" }),
+    page.getByRole("heading", { name: "Account settings", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Recent security activity" }),
+    page.getByRole("heading", {
+      name: "Recent security activity",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(page.getByText("env_var.created")).toBeVisible();
   await expect(page.getByText(secretValue)).toHaveCount(0);
